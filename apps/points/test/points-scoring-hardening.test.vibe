@@ -257,6 +257,47 @@ layer(runtime, { excludeTestServices: true, timeout: "120 seconds" })((it) => {
     }))
   }))
 
+  it.effect('readAcceptedLineRange recovered whitespace-filtered weights never exceed the accepted non-whitespace change (spec/points/authorship.md, "Recipient line weights sum additions plus deletions over claimed commit paths")', () => scoped(effect {
+    const fs = try FileSystem.FileSystem
+    const dir = try fs.makeTempDirectoryScoped({ prefix: "slop-line-recovered-" })
+    try fixtureGit(dir, ["init", "--quiet"])
+    try fs.writeFileString(`${dir}/src.ts`, "keep\n")
+    try fixtureGit(dir, ["add", "."])
+    try fixtureGit(dir, ["commit", "-m", "base"])
+    const base = try fixtureGit(dir, ["rev-parse", "HEAD"])
+    try fs.writeFileString(`${dir}/src.ts`, "keep\nb\n")
+    try fixtureGit(dir, ["add", "src.ts"])
+    try fixtureGit(dir, ["commit", "-m", "add b"])
+    const c1 = try fixtureGit(dir, ["rev-parse", "HEAD"])
+    try fs.writeFileString(`${dir}/src.ts`, "keep\nc\n")
+    try fixtureGit(dir, ["add", "src.ts"])
+    try fixtureGit(dir, ["commit", "-m", "replace b with c"])
+    const c2 = try fixtureGit(dir, ["rev-parse", "HEAD"])
+    try fs.writeFileString(`${dir}/src.ts`, "keep\nc \n")
+    try fixtureGit(dir, ["add", "src.ts"])
+    try fixtureGit(dir, ["commit", "-m", "format c"])
+    const c3 = try fixtureGit(dir, ["rev-parse", "HEAD"])
+    const baseTree = try fixtureGit(dir, ["rev-parse", `${base}^{tree}`])
+    const t1 = try fixtureGit(dir, ["rev-parse", `${c1}^{tree}`])
+    const t2 = try fixtureGit(dir, ["rev-parse", `${c2}^{tree}`])
+    const t3 = try fixtureGit(dir, ["rev-parse", `${c3}^{tree}`])
+    const proof = try readAcceptedLineRange(dir, {
+      baseTree,
+      acceptedBaseTree: baseTree,
+      acceptedTree: t3,
+      submitted: [{ commit: c1, tree: t1 }, { commit: c2, tree: t2 }, { commit: c3, tree: t3 }],
+    }, () => Effect.succeed(true))
+    try Effect.try(() => assert.deepStrictEqual({
+      c1: proof?.byCommit.get(c1),
+      c2: proof?.byCommit.get(c2),
+      c3: proof?.byCommit.get(c3),
+    }, {
+      c1: { additions: 0, deletions: 0 },
+      c2: { additions: 1, deletions: 0 },
+      c3: { additions: 0, deletions: 0 },
+    }))
+  }))
+
   it.effect('implementationDigestCandidates pairs single-commit PRs with multi-commit PRs sharing the same shape (spec/points/authorship.md, "A fresh unassessed implementation is held when its acceptance repeats rewarded work or has no commit census")', () => effect {
     const base = "1".repeat(40)
     const head1 = "2".repeat(40)

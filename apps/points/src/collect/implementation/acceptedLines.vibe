@@ -255,9 +255,15 @@ effect function pathWeights(
   }
   if (totalFiltered > 0) return filtered
   const recovered = new Map<string, TextLineWeights>()
-  for (const [commit, nonWs] of edgeNonWs) {
-    if (nonWs.additions === 0 && nonWs.deletions === 0) continue
-    recovered.set(commit, { additions: Math.min(nonWs.additions, acceptedNonWs.additions), deletions: Math.min(nonWs.deletions, acceptedNonWs.deletions) })
+  let remainingAdditions = acceptedNonWs.additions
+  let remainingDeletions = acceptedNonWs.deletions
+  for (const [commit, nonWs] of [...edgeNonWs].reverse()) {
+    const additions = Math.min(nonWs.additions, remainingAdditions)
+    const deletions = Math.min(nonWs.deletions, remainingDeletions)
+    if (additions === 0 && deletions === 0) continue
+    recovered.set(commit, { additions, deletions })
+    remainingAdditions -= additions
+    remainingDeletions -= deletions
   }
   return recovered
 }

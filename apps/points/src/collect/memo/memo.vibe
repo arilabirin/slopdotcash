@@ -50,7 +50,7 @@ export const attributionRulesSources: ReadonlyArray<RulesSource> = [
 ]
 export const implementationMemoAuditOneIn = 50
 export const implementationMemoChangedCodeAuditOneIn = 10
-export const implementationMemoRulesVersion = 2
+export const implementationMemoRulesVersion = 3
 export const IMPLEMENTATION_MEMO_RULES_VERSION = implementationMemoRulesVersion
 export const slowAttributionMs = 3 * 60 * 1000
 export const attributionReadLimit = 8192
