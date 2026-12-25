@@ -5,7 +5,7 @@ import { type Aggregate, type Decision, type Rows, load, update } from "@repo/pl
 import type { Json } from "@repo/ports/backend"
 import { Notices } from "@repo/ports/operations"
 import { Audit } from "@repo/ports/security"
-import { type Event, type VerifiedRead, type WalletChain, type WalletClaim, type WalletRegistration, NotAState, apply, challengeLifetime, claimRegistrationAllows, decodeState, possessionLifetime, possessionMatches, sameRegistryWallet } from "../../gen/backend__wallets.effect.vibe"
+import { type Event, type VerifiedRead, type WalletChain, type WalletClaim, type WalletRegistration, NotAState, apply, challengeLifetime, claimRegistrationAllows, decodeState, possessionMatches, sameRegistryWallet } from "../../gen/backend__wallets.effect.vibe"
 import { chainName } from "./records.vibe"
 import { signedIn } from "../sender.auth.vibe"
 
@@ -113,9 +113,9 @@ export interface AttestationFacts {
 export type Facts =
   | { readonly kind: "none" }
   | ClaimFacts
-  | { readonly kind: "challenge"; readonly id: string; readonly message: string }
+  | { readonly kind: "challenge"; readonly id: string; readonly message: string; readonly expiresAt: string }
   | { readonly kind: "authorization"; readonly signature: string }
-  | { readonly kind: "possessionChallenge"; readonly id: string }
+  | { readonly kind: "possessionChallenge"; readonly id: string; readonly issuedAt: string; readonly expiresAt: string }
   | AttestationFacts
 
 export interface Step {
@@ -333,7 +333,7 @@ effect function writesOf(loaded: Loaded, partition: Partition, before: WalletReg
   if (event.type === "issue") {
     const claim = rowAt(loaded.claims, event.claim)
     if (facts.kind !== "challenge" || facts.message !== event.messageDigest || claim === undefined) return try missing("the challenge message")
-    return [sql`INSERT INTO payment_wallet_challenges (id, claim_id, github_user_id, message, expires_at, consumed_at) VALUES (${facts.id}, ${claim.id}, ${partition.actor}, ${facts.message}, ${try isoAt(before.clock + challengeLifetime)}, NULL)`]
+    return [sql`INSERT INTO payment_wallet_challenges (id, claim_id, github_user_id, message, expires_at, consumed_at) VALUES (${facts.id}, ${claim.id}, ${partition.actor}, ${facts.message}, ${facts.expiresAt}, NULL)`]
   }
   if (event.type === "consume") {
     const read = before.reads[event.requestId]
@@ -345,8 +345,7 @@ effect function writesOf(loaded: Loaded, partition: Partition, before: WalletReg
   if (event.type === "issuePossessionChallenge") {
     const claim = rowAt(loaded.claims, event.claim)
     if (facts.kind !== "possessionChallenge" || claim === undefined) return try missing("the possession challenge id")
-    const issuedAt = try isoAt(before.clock)
-    return [sql`INSERT INTO wallet_possession_challenges (challenge_id, claim_id, github_user_id, wallet_address, issued_at, expires_at, consumed_at, created_at) VALUES (${facts.id}, ${claim.id}, ${partition.actor}, ${claim.wallet_address}, ${issuedAt}, ${try isoAt(before.clock + possessionLifetime)}, NULL, ${issuedAt})`]
+    return [sql`INSERT INTO wallet_possession_challenges (challenge_id, claim_id, github_user_id, wallet_address, issued_at, expires_at, consumed_at, created_at) VALUES (${facts.id}, ${claim.id}, ${partition.actor}, ${claim.wallet_address}, ${facts.issuedAt}, ${facts.expiresAt}, NULL, ${facts.issuedAt})`]
   }
   if (event.type === "attestPossession") return try attestationWrites(loaded, before, partition, event.claim, event.challengeId, event.recoveredSigner, facts)
   return []

@@ -147,7 +147,7 @@ effect function challengeForPayments(actor: Actor) {
   send(partition, (current) => [{
     event: { type: "issue", claim: position, challengeId: Object.keys(current.state.challenges).length + 1, messageDigest: message },
     by: actor.githubId,
-    facts: { kind: "challenge", id: nonce, message },
+    facts: { kind: "challenge", id: nonce, message, expiresAt },
   }], freshContext(loaded.state.clock)) catch effect (error) => match (error) {
     when Rejected: throw notCurrent;
     default: throw error;
@@ -326,7 +326,7 @@ effect function issuePossessionChallenge(bearer: Bearer, claimId: string) {
     return try die(new Error("an issued possession challenge is not canonical"))
   }
   const position = positionOf(loaded, claim.id)
-  const sent = send(partition, () => [{ event: { type: "issuePossessionChallenge", claim: position }, by: bearer.githubId, facts: { kind: "possessionChallenge", id: challengeId } }], freshContext(loaded.state.clock)) catch effect (error) => match (error) {
+  const sent = send(partition, () => [{ event: { type: "issuePossessionChallenge", claim: position }, by: bearer.githubId, facts: { kind: "possessionChallenge", id: challengeId, issuedAt: challenge.issuedAt, expiresAt: challenge.expiresAt } }], freshContext(loaded.state.clock)) catch effect (error) => match (error) {
     when Rejected: undefined;
     default: throw error;
   }

@@ -101,11 +101,11 @@ function factsFor(key: string, track: Track, event: Event, by: string): Facts {
       return { kind: "claim", id, login: `member-${track.actor}`, sourceBodySha256: hex(id), issueRepository: issue ? "SlopDotCash/slopdotcash" : null, issueNumber: issue ? 1 : null, observedAt: iso(event.request.observedAt), audit };
     }
     case "issue":
-      return { kind: "challenge", id, message: event.messageDigest };
+      return { kind: "challenge", id, message: event.messageDigest, expiresAt: iso(track.context.clock + 900_000) };
     case "commitAuthorization":
       return { kind: "authorization", signature: `signature-${id}` };
     case "issuePossessionChallenge":
-      return { kind: "possessionChallenge", id: hex(id).slice(0, 32) };
+      return { kind: "possessionChallenge", id: hex(id).slice(0, 32), issuedAt: iso(track.context.clock), expiresAt: iso(track.context.clock + 900_000) };
     case "attestPossession":
       return { kind: "attestation", id, signature: `${"A".repeat(86)}==`, messageSha256: hex(id), audit: { ...audit, action: "wallet_possession.attested" } };
     default:

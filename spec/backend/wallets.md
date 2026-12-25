@@ -157,7 +157,8 @@ and the request to belong to the authenticated actor. A new proof read at
 the exact expiry instant fails. Consumption uses the trusted timestamp
 captured when the request began and used for its successful proof read. A
 clock change between read and consumption does not alter that captured
-timestamp.
+timestamp. The stored expiry is the expiry named in the message, even when
+another challenge for the partition commits while this one is being issued.
 
 ```quint
 pure val challengeLifetime = 15 * 60 * 1000
@@ -445,7 +446,9 @@ a challenge for another claim, a changed wallet or a signature that does not
 verify consumes it and records nothing. Only a matching signature records
 the attestation; a concurrent submission that loses the insert returns the
 winner's attestation. The public read changes nothing; its one-minute cache
-header is a shell obligation. An address off the Ed25519 curve is refused
+header is a shell obligation. The stored issued and expiry times are the
+times in the returned challenge, even when another possession challenge
+commits while this one is being issued. An address off the Ed25519 curve is refused
 by the shell (`address_not_signable`) before any challenge. The read-only
 `wallet_observations` rows are not changed by any transition here.
 

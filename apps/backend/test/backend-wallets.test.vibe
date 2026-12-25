@@ -241,6 +241,39 @@ layer(Layer.merge(Backend, webCrypto), { excludeTestServices: true, timeout: "60
     const repeated = try trace(`wallet-claims/${first}/possession-challenge`, contributor)
     const proven = try read(`wallet-claims/${first}/possession`)
 
+    const windowMember = try signIn("505")
+    const windowBearer = try bearer("505", ["contributor"])
+    const windowFirst = try pay(windowMember, "register", { chain: "solana", address: alpha.address })
+    const windowSecond = try trace("wallet-claims", windowBearer, { address: bravo.address, supersedesClaimId: text(windowFirst, "claimId") })
+    const issuedTogether = try.all [
+      pay(windowMember, "challenge", { claimId: text(windowSecond, "claimId") }),
+      trace(`wallet-claims/${text(windowFirst, "claimId")}/possession-challenge`, windowBearer),
+      trace(`wallet-claims/${text(windowSecond, "claimId")}/possession-challenge`, windowBearer),
+    ]
+    const storedPayment = try area.sql("SELECT expires_at FROM payment_wallet_challenges WHERE id = ?", text(issuedTogether[0], "challengeId"))
+    const storedPossession = try.all [
+      area.sql("SELECT issued_at, expires_at FROM wallet_possession_challenges WHERE challenge_id = ?", String((field(issuedTogether[1], "challenge") as Record<string, unknown>).challengeId)),
+      area.sql("SELECT issued_at, expires_at FROM wallet_possession_challenges WHERE challenge_id = ?", String((field(issuedTogether[2], "challenge") as Record<string, unknown>).challengeId)),
+    ]
+    const attestedTogether = try.all [
+      trace(`wallet-claims/${text(windowFirst, "claimId")}/possession`, windowBearer, { challenge: field(issuedTogether[1], "challenge"), signature: try signed(alpha, text(issuedTogether[1], "message")) }),
+      trace(`wallet-claims/${text(windowSecond, "claimId")}/possession`, windowBearer, { challenge: field(issuedTogether[2], "challenge"), signature: try signed(bravo, text(issuedTogether[2], "message")) }),
+    ]
+    try same({
+      issued: issuedTogether.map((answer) => answer.status),
+      paymentWindow: storedPayment.map((row) => row.expires_at),
+      possessionWindows: storedPossession.map((rows) => rows.map((row) => [row.issued_at, row.expires_at])),
+      attested: attestedTogether.map((answer) => answer.status),
+    }, {
+      issued: [200, 201, 201],
+      paymentWindow: [field(issuedTogether[0], "expiresAt")],
+      possessionWindows: [issuedTogether[1], issuedTogether[2]].map((answer) => {
+        const challenge = field(answer, "challenge") as Record<string, unknown>
+        return [[challenge.issuedAt, challenge.expiresAt]]
+      }),
+      attested: [201, 201],
+    })
+
     const offCurveOwner = try bearer("303", ["contributor"])
     const offCurveClaim = try trace("wallet-claims", offCurveOwner, { address: offCurve })
     const unsignable = try trace(`wallet-claims/${text(offCurveClaim, "claimId")}/possession-challenge`, offCurveOwner)
