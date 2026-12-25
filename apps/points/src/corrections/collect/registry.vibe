@@ -126,7 +126,15 @@ export effect function assertCorrectionRegistry(archivedDigest: string, through:
   }
   if (encoded(orderedCurrent) !== encoded(current)) throw refuse("Correction registry manifests do not match ordered immutable history")
   const archivedProjects = try projectRegistry([...archived.values()])
-  if ((try digestOf({ projects: archivedProjects, revisions, withheld: [] })) !== archivedDigest) throw refuse("Archived correction registry cannot be reproduced exactly")
+  const archivedWithheld = [...withheld].map(String).filter((id) => {
+    const manifest = archived.get(id)
+    return manifest !== undefined && !(manifest.status === "paused" && manifest.listingTier === "retired")
+  })
+  const restricted = new Set(archivedWithheld)
+  const archivedListed = archivedProjects.map((project) => restricted.has(String(project.id)) ? { ...project, status: "paused", listingTier: "retired" } : project)
+  const reproduced = (try digestOf({ projects: archivedListed, revisions, withheld: archivedWithheld })) === archivedDigest
+    || (try digestOf({ projects: archivedProjects, revisions, withheld: [] })) === archivedDigest
+  if (!reproduced) throw refuse("Archived correction registry cannot be reproduced exactly")
   const selected = new Set(projects)
   const archivedScope = archivedProjects.filter((project) => selected.has(String(project.id)))
   const currentScope = current.filter((project) => selected.has(String(project.id)))

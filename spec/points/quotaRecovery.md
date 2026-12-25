@@ -23,7 +23,10 @@ commit or a verified ancestor. The original journal baseline must still be a
 prefix of the current journal. The collector verifies saved baseline
 bytes, frozen project order, canonical registry digest, original collection
 time and cutoff, and reconstructs the repository scope and month partitions
-from retained preflight evidence. An omitted cutoff reuses the frozen cutoff.
+from retained preflight evidence. A project withheld by restriction when the
+campaign froze keeps that withheld form in the reproduced archived registry,
+so an unrelated registry change does not strand resume or apply while the
+restriction stands. An omitted cutoff reuses the frozen cutoff.
 A legacy checkpoint without a saved page size keeps its original size of 100.
 New campaigns use 50. Completed month checkpoints reconstruct from raw reads
 before their identity and digest are accepted. Existing scope and completed

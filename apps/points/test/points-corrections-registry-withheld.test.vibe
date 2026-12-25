@@ -1,0 +1,78 @@
+import { assert, it } from "@effect/vitest"
+import { sha256Hex, webCrypto } from "@repo/platform/crypto"
+import { digestOf } from "../src/corrections/collect/inventory.vibe"
+import { assertCorrectionRegistry } from "../src/corrections/collect/registry.vibe"
+
+const contribution = {
+  approvedScope: "Bug fixes and documented features in the toolkit.",
+  contributionGuide: "Branch from main and keep one change per pull request.",
+  supportedTasks: "Reproduced bugs with a failing test.",
+  requiredTests: "Run the test suite and attach the output.",
+  reviewExpectations: "The failing test fails on the base and passes on the head.",
+  securityContact: "security@example.org",
+  closurePolicy: "Maintainers close duplicates.",
+  maintainerNotes: "",
+}
+
+const usdc = { network: "ethereum", kind: "stablecoin", address: "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48", symbol: "USDC", decimals: 6, chainId: "1", cluster: null, verifiedAt: "2026-11-01T00:00:00.000Z" }
+
+function manifest(id: string) {
+  const path = `ada/${id}`
+  return {
+    schemaVersion: "1",
+    id,
+    slug: id,
+    name: `Project ${id}`,
+    eyebrow: "Open-source project",
+    headline: "Reproducible research tooling for everyone.",
+    description: "Build and maintain reproducible research tooling.",
+    listingTier: "community",
+    status: "active",
+    steward: { displayName: "ada", kind: "individual", github: { actorId: "101", nodeId: "U_101", login: "ada", type: "User", profileUrl: "https://github.com/ada" }, website: null },
+    authority: { state: "unverified", reason: "missing-repository-proof", role: "project-steward", repositoryId: "7001", repositoryNodeId: "R_7001", proof: null },
+    terms: {
+      revision: "draft-1",
+      effectiveAt: "2026-11-01T00:00:00.000Z",
+      paymentTransfersIp: false,
+      retroactive: false,
+      receiptPolicy: { state: "pending-authority-activation", activatedAt: null, bindings: [] },
+      copyright: { model: "unknown", claimedLegalHolder: null, notice: null, legalCapacity: null, governanceResolution: null },
+      repositoryLicense: { state: "unknown", spdx: null, url: null, commitSha: null, fileSha256: null },
+      inbound: { mode: "unknown", termsUrl: null, commitSha: null, fileSha256: null, version: null, acceptance: null },
+      assignment: null,
+      externalPrize: null,
+    },
+    repositories: [{ id: path, displayName: path, githubUrl: `https://github.com/${path}`, description: "Research tooling repository.", integrationBranch: "main" }],
+    skill: { id: `contribute-to-${id}`, publishAtRoot: false, sourcePath: "skills/project-contributor-template", publicPath: `/projects/${id}/skill.md` },
+    reviewSkill: { id: `review-${id}-contributions`, sourcePath: "skills/project-reviewer-template" },
+    rewardAsset: usdc,
+    contribution,
+    reward: { kind: "monthly-pool", currency: "USDC", chain: "ethereum", rewardStartAt: "2026-11-01T00:00:00.000Z", cycle: "calendar-month-utc", monthlyCapMinor: "1000000000", monthlyCapDisplay: "$1,000", committedMinor: "0", paymentMode: "disabled", feeBasisPoints: 100, unusedFunds: "rollover-without-cap-increase", fundingState: "pledged" },
+    funding: { mode: "direct-noncustodial", disclosure: "Funds go directly to the project wallet. Slop does not hold or recover funds.", recordsPath: `funding/${id}`, addresses: [] },
+    modelPolicy: { mode: "open-declared", disclosureRequired: true },
+    links: { repository: `https://github.com/${path}`, issues: `https://github.com/${path}/issues` },
+  }
+}
+
+effect function revisionOf(project: ReturnType<typeof manifest>, createdAt: string) {
+  return { projectId: project.id, revision: 1, manifestSha256: try sha256Hex(JSON.stringify(project)), reason: "registered", createdAt, manifest: project }
+}
+
+it.effect('A campaign frozen while a project is withheld resumes after an unrelated registry change (spec/points/quotaRecovery.md, "Only trusted production runs can restore the original campaign")', () => effect {
+  provide webCrypto {
+    const gadgets = manifest("gadgets")
+    const widgets = manifest("widgets")
+    const sprockets = manifest("sprockets")
+    const withheldGadgets = { ...gadgets, status: "paused", listingTier: "retired" }
+    const frozenRevisions = [try revisionOf(gadgets, "2026-11-01T00:00:00.000Z"), try revisionOf(widgets, "2026-11-01T00:00:00.000Z")]
+    const frozenDigest = try digestOf({ projects: [withheldGadgets, widgets], revisions: frozenRevisions, withheld: ["gadgets"] })
+    const current = {
+      projects: [withheldGadgets, sprockets, widgets],
+      revisions: [frozenRevisions[0], try revisionOf(sprockets, "2026-12-01T00:00:00.000Z"), frozenRevisions[1]],
+      withheld: ["gadgets"],
+    }
+    try assertCorrectionRegistry(frozenDigest, "2026-11-16T12:00:00.000Z", ["widgets"], current)
+    const refused = try Effect.flip(assertCorrectionRegistry("0".repeat(64), "2026-11-16T12:00:00.000Z", ["widgets"], current))
+    assert.strictEqual(refused._tag, "RegistryAuthorityInvalid")
+  }
+})
