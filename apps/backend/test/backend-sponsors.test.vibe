@@ -6,7 +6,7 @@ import { database, migrate, startWorker } from "@repo/platform/testing"
 import { type Answer, Area, areaLayer } from "@repo/platform/testing/area"
 import { migrationsDir } from "@repo/platform/testing/paths"
 import { Response } from "miniflare"
-import { listReceipts, loadProgrammeRow, syncRotationState } from "../src/sponsors/store.vibe"
+import { insertProgramme, listReceipts, loadProgrammeRow, syncRotationState } from "../src/sponsors/store.vibe"
 import { SPONSOR_PROGRAMME_TERMS } from "../src/sponsors/terms.ts"
 
 const origin = "http://localhost:8787"
@@ -513,6 +513,45 @@ layer(Layer.merge(DirectDb, webCrypto), { excludeTestServices: true, timeout: "1
       firstOut: 1,
       secondOut: 1,
       kinds: ["out_of_rotation"],
+    })
+  })
+
+  it.effect(`insertProgramme records a project already out of rotation as out of rotation from creation (${storySetup})`, () => effect {
+    const db = try D1
+    const manifest = JSON.stringify({
+      id: "proj-create-out",
+      status: "active",
+      listingTier: "community",
+      reward: { kind: "monthly-pool", monthlyCapMinor: "1000000000" },
+      repositories: [{ id: "owner/proj-create-out", githubUrl: "https://github.com/owner/proj-create-out" }],
+    })
+    const digest = "d".repeat(64)
+    const nowMs = Date.parse("2026-12-08T12:00:00.000Z")
+    const nowIso = "2026-12-08T12:00:00.000Z"
+    try db.run(sql`INSERT INTO project_revisions (project_id, revision, manifest, manifest_sha256, reason, created_at) VALUES ('proj-create-out', 1, ${manifest}, ${digest}, 'Registered', ${nowIso})`)
+    try db.run(sql`INSERT INTO projects (id, status, revision, manifest, manifest_sha256, created_at, updated_at) VALUES ('proj-create-out', 'active', 1, ${manifest}, ${digest}, ${nowIso}, ${nowIso})`)
+    try db.run(sql`INSERT INTO repository_merge_activity (project_id, repository, observed_at, attempted_at, failure, waiting_outside, waiting_capped, merged_outside_30d, last_merged_at) VALUES ('proj-create-out', 'owner/proj-create-out', ${nowIso}, ${nowIso}, NULL, 55, 0, 0, NULL)`)
+    const created = try insertProgramme({
+      id: "prog-create-out",
+      projectId: "proj-create-out",
+      sponsorGithubId: "200",
+      sponsorLogin: "sponsor-200",
+      sponsorName: "Acme",
+      sponsorWebsite: null,
+      startMonth: "2026-12",
+      months: 3,
+      monthlyBudgetMinor: "1000000",
+      asset: "USDC",
+      network: "base",
+      rulesUrl: "https://acme.example/rules",
+      rulesSha256: digest,
+      termsVersion: "2026-12-01",
+      termsSha256: digest,
+    }, nowMs)
+    const receipts = try listReceipts("prog-create-out")
+    try same({ outOfRotation: created?.outOfRotation, kinds: receipts.map((entry) => entry.kind).sort() }, {
+      outOfRotation: true,
+      kinds: ["out_of_rotation", "terms_signed"],
     })
   })
 })

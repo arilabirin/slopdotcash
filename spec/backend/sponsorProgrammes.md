@@ -24,7 +24,10 @@ months, the recorded 10% (`1000` basis points) off-chain programme fee rate, an
 immutable HTTPS `rulesUrl` paired with its 64-hex `rulesSha256` digest, and
 accepted programme terms (`termsVersion` and `termsSha256`). Deposits require
 recorded rules and accepted terms and increase both the deposited balance and
-the append-only public receipt count.
+the append-only public receipt count. Creation records the project's
+current rotation state: a programme opened on a project already out of
+rotation under the backlog rule is out of rotation from creation, with
+its out-of-rotation receipt recorded then.
 
 ```quint
 type SponsorActor = Sponsor | ProjectOwner | Settlement | BacklogMonitor
