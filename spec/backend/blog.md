@@ -391,7 +391,9 @@ bytes to that address with its part number; a part of the wrong size, a
 number out of range or an address that names no uploading media is refused.
 Completing needs every part, closes the R2 upload, and drops the capability.
 One upload is open per post at a time: reserving a new one first abandons
-the open one, whose capability stops working. A stored medium is served at
+the open one, whose capability stops working. A reservation refused for
+its size, or because storage cannot open the new upload, leaves the open
+upload and its capability untouched. A stored medium is served at
 `/api/v1/blog/media/<id>` with byte ranges to anyone who has its address,
 which only a post or its editor reveals.
 

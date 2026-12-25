@@ -205,11 +205,7 @@ effect function reserved(postId: string, kind: BlogMediaKind, contentType: BlogM
   const open = try openUpload(row.id)
   const now = try Clock.currentTimeMillis
   const media = try BlogMedia
-  if (open !== undefined) {
-    if (!canAbandonUpload(modelOf(row, open, 0, now), by)) throw refused(409, "upload_in_progress", "Another upload is in progress.")
-    try abandonUploads(row.id)
-    media.abort(open.object_key, open.upload_id) catch () => undefined
-  }
+  if (open !== undefined && !canAbandonUpload(modelOf(row, open, 0, now), by)) throw refused(409, "upload_in_progress", "Another upload is in progress.")
   if (!canReserve(modelOf(row, undefined, 0, now), kindOf[kind], parts, by)) {
     throw refused(413, "media_too_large", kind === "video" ? "A video can be at most 512 MiB." : "An image can be at most 8 MiB.")
   }
@@ -217,6 +213,10 @@ effect function reserved(postId: string, kind: BlogMediaKind, contentType: BlogM
   const capability = try randomToken(32)
   const objectKey = `blog/${row.id}/${id}`
   const uploadId = media.begin(objectKey, contentType) catch effect () => { throw refused(503, "media_unavailable", "Media storage is unavailable. Try again.") }
+  if (open !== undefined) {
+    try abandonUploads(row.id)
+    media.abort(open.object_key, open.upload_id) catch () => undefined
+  }
   try insertReservation({ id, kind, contentType, sizeBytes, width, height, parts, objectKey, uploadId, capabilitySha256: try sha256Hex(capability), postId: row.id }, actor.githubId, try isoAt(now))
   return {
     media: { id, kind, contentType, sizeBytes, width, height, url: blogMediaUrl(id) },
