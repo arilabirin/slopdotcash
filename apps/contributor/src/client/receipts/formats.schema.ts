@@ -14,7 +14,7 @@ export const Sha1 = matching(/^[0-9a-f]{40}$/);
 
 export const CanonicalUint = matching(/^(?:0|[1-9]\d*)$/);
 
-export const Count = Schema.Int.check(Schema.isGreaterThanOrEqualTo(0));
+export const Count = Schema.Int.check(Schema.isBetween({ minimum: 0, maximum: Number.MAX_SAFE_INTEGER }));
 
 export const base64url = (minimumLength: number) =>
   Schema.String.check(Schema.isBetweenLength(minimumLength, 4096), Schema.isPattern(/^[A-Za-z0-9_-]+$/));
