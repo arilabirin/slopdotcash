@@ -22,6 +22,9 @@ const Built = Layer.effect(World, effect {
     github.world.addRepo({ id: 11, owner: "carol", name: "tool" })
     github.world.addRepo({ id: 12, owner: "acme", name: "shared" })
     github.world.addRepo({ id: 13, owner: "acme", name: "secret", private: true })
+    github.world.addUser({ id: 702, login: "dave" })
+    github.world.addRepo({ id: 21, owner: "acme", name: "extra-one" })
+    github.world.addRepo({ id: 22, owner: "acme", name: "extra-two" })
   }))
   return { github }
 })
@@ -85,6 +88,29 @@ layer(Layer.merge(Backend, webCrypto), { excludeTestServices: true, timeout: "24
       ],
       full: [409, "limit"],
       heldAtLimit: [200, "carol/tool"],
+    }))
+  })
+
+  it.effect(`earlyAccessConcurrentJoinsStayWithinLimit: two joins racing for the last place store one repository and refuse the other at the limit (${story}; ${rule})`, () => effect {
+    const area = try Area
+    const token = "early-access-race-session-".padEnd(48, "r")
+    try area.sql("INSERT INTO points_members (actor_id, github_id, login, joined_at, public, welcome) VALUES (?, ?, ?, ?, 1, 5)", "U_early_race", "702", "dave", "2026-11-01T00:00:00.000Z")
+    try area.sql("INSERT INTO points_sessions (token_hash, actor_id, expires_at) VALUES (?, ?, ?)", try sha256Hex(token), "U_early_race", "2099-01-01T00:00:00.000Z")
+    const headers = { cookie: `__Host-slop_points=${token}` }
+    try area.sql("WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 19) INSERT INTO slopbot_early_access SELECT '702', CAST(2000 + i AS TEXT), 'dave', 'dave/r' || i, 1, NULL, '2026-12-22T00:00:00.000Z' FROM n")
+
+    const answers = try Effect.all([
+      area.request(path, { json: { repo: "acme/extra-one" }, headers }),
+      area.request(path, { json: { repo: "acme/extra-two" }, headers }),
+    ], { concurrency: "unbounded" })
+    const held = try area.sql("SELECT count(*) AS n FROM slopbot_early_access WHERE github_id = ?", "702")
+
+    try Effect.try(() => assert.deepStrictEqual({
+      outcomes: answers.map(shown).sort(([left], [right]) => left - right).map(([status, value]) => status === 200 ? [200] : [status, value]),
+      held: held[0]?.n,
+    }, {
+      outcomes: [[200], [409, "limit"]],
+      held: 20,
     }))
   })
 })

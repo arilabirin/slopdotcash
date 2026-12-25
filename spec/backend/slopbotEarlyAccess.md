@@ -21,8 +21,11 @@ The shell reads the repository once on GitHub, as [requested
 repos](./repoRequests.md) does. A read that fails or is incomplete is
 `NoAnswer`; a missing or private repository, a fork or an archived one is
 `NoPublicRepo`; any other is `PublicRepo`. A member
-holds at most 20 repositories on the list. Joining again with a repository
-already held succeeds and changes nothing, so the first arrival source stands.
+holds at most 20 repositories on the list, including when two joins race for
+the last place: the insert itself rechecks the count, so the join that loses
+the race is refused at the limit and writes nothing. Joining again with a
+repository already held succeeds and changes nothing, so the first arrival
+source stands.
 `ownsRepo` records whether GitHub's owner ID is the member's own; an
 organization's repository is recorded without it and is not refused. Joining
 writes one row and never writes to GitHub, installs Slopbot, creates a project
