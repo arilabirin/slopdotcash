@@ -109,7 +109,9 @@ pure def lawParallelResetUsesLatest(old: Refusal, seen: Refusal): bool =
 ### Each new request spends the invocation budget once and each response is retained
 
 Use the read-only canonical transport. Every returned response retains its
-immutable attempt identity and body digest. A rate failure remains raw
+immutable attempt identity and body digest, together with the pagination
+link header a list read needs to continue past its first page when the
+retained response is replayed. A rate failure remains raw
 evidence, without entering the request index. The index accepts a complete
 successful reply, the recognized recoverable GraphQL statistics response,
 or an exact REST 404 or 422 for the linked accepted Git object. The adapter
