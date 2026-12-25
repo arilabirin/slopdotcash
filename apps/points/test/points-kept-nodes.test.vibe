@@ -234,3 +234,45 @@ it.live('A kept issue answer whose referenced pull request changed state is read
     })
   }
 })
+
+it.live('A verification does not count a kept issue whose referenced pull request changed state as differed (spec/points/keptNodeAnswers.md, "A verifying collection reads every node live, counts each reusable answer that differs from GitHub\'s, and uses only the live answer")', () => effect {
+  provide NodeServices.layer, webCrypto {
+    try scoped(effect {
+      const fs = try FileSystem.FileSystem
+      const directory = try fs.makeTempDirectoryScoped()
+      const updatedAt = "2026-12-06T00:00:00Z"
+      const empty = { totalCount: 0, nodes: [], pageInfo: { hasNextPage: false, endCursor: null } }
+      const states = new Map([["pr-77", "OPEN"], ["pr-78", "CLOSED"]])
+      const issueOf = (id: string, number: number, pull: string) => ({
+        __typename: "Issue", id, number, title: "Open issue", state: "OPEN",
+        url: `https://github.com/ada/widgets/issues/${number}`, body: "", createdAt: updatedAt, updatedAt,
+        closedAt: null, stateReason: null, author: null, labels: empty, assignees: empty, comments: empty,
+        closedByPullRequestsReferences: empty,
+        timelineItems: { totalCount: 1, nodes: [{ id: `reference-${pull}`, isCrossRepository: false, source: { __typename: "PullRequest", id: pull, state: states.get(pull) ?? "OPEN" } }], pageInfo: { hasNextPage: false, endCursor: null } },
+      })
+      const unsupported = () => die("Unexpected GitHub read")
+      const inner = Layer.succeed(Graphql, {
+        compareCommitPage: unsupported, ensureBudget: () => Effect.void, availableBudget: () => succeed(1000),
+        tryReferenceDiscussion: unsupported, requestCount: () => succeed(0), rateLimit: unsupported,
+        execute: (query, variables) => effect {
+          const ids = variables?.ids as ReadonlyArray<string>
+          if (query === keptUpdatesQuery) return { nodes: ids.map((id) => ({ __typename: "Issue", id, updatedAt })) }
+          if (query === keptReferenceStatesQuery) return { nodes: ids.map((id) => ({ __typename: "PullRequest", id, state: states.get(id) ?? "OPEN" })) }
+          if (query === issueDetailsQuery) return { nodes: ids.map((id) => id === "issue-905" ? issueOf(id, 905, "pr-77") : issueOf(id, 906, "pr-78")) }
+          return try die("Unexpected query")
+        },
+      })
+      effect function read(verifying: boolean) {
+        const stats = keptNodeStats()
+        provide Layer.provide(keptGraphql({ directory, verifying, events: [], logComplete: true, logFrom: 0, collected: ["ada/widgets"], stats }), inner) {
+          try executeNodeBatch(issueDetailsQuery, ["issue-905", "issue-906"], { includeReferences: true })
+          return stats
+        }
+      }
+      try read(false)
+      states.set("pr-77", "CLOSED")
+      const verified = try read(true)
+      try Effect.try(() => assert.deepStrictEqual(verified, { reused: 0, live: 2, compared: 1, differed: 0, differing: [] }))
+    })
+  }
+})

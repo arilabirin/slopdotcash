@@ -176,17 +176,25 @@ export effect function keptNodeAnswers(options: KeptNodeOptions) {
   effect function verified(document: string, variables: Variables, ids: ReadonlyArray<string>, paths: ReadonlyArray<string>, answer: JsonRecord) {
     const nodes = Array.isArray(answer.nodes) ? answer.nodes : []
     const at = try Clock.currentTimeMillis
+    const candidates: Array<{ readonly index: number; readonly stored: Stored; readonly live: JsonRecord }> = []
     for (const [index, path] of paths.entries()) {
       const live = record(nodes[index])
       const stored = try read(path)
       if (stored !== undefined && live !== undefined && (try isReusable(stored, typeof live.updatedAt === "string" ? live.updatedAt : undefined, at))) {
-        stats.compared += 1
-        if (JSON.stringify(stored.node) !== JSON.stringify(live)) {
-          stats.differed += 1
-          if (stats.differing.length < 20) stats.differing.push(ids[index] ?? "")
-        }
+        candidates.push({ index, stored, live })
       }
       try keep(path, live)
+    }
+    const drifted = document === issueDetailsQuery && candidates.length > 0
+      ? try driftedReferences(candidates.map((candidate) => candidate.stored))
+      : new Set<number>()
+    for (const [position, candidate] of candidates.entries()) {
+      if (drifted.has(position)) continue
+      stats.compared += 1
+      if (JSON.stringify(candidate.stored.node) !== JSON.stringify(candidate.live)) {
+        stats.differed += 1
+        if (stats.differing.length < 20) stats.differing.push(ids[candidate.index] ?? "")
+      }
     }
     stats.live += ids.length
     return answer
