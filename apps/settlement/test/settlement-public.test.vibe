@@ -465,7 +465,7 @@ layer(Layer.merge(Started, webCrypto), { excludeTestServices: true, timeout: "18
       privateActor: reads.privateActor.body,
       badCursor: [reads.badCursor.status, (reads.badCursor.body as { error: string }).error],
       pastBound: [reads.pastBound.status, (reads.pastBound.body as { error: string }).error],
-      badActor: [reads.badActor.status, (reads.badActor.body as { error: string }).error],
+      badActor: [reads.badActor.status, (reads.badActor.body as { error: string }).error, reads.badActor.cache],
       directPaged: reads.directPaged.body,
       directList: reads.directList.body,
       totals: reads.totals.body,
@@ -488,7 +488,7 @@ layer(Layer.merge(Started, webCrypto), { excludeTestServices: true, timeout: "18
       privateActor: { payments: [], through: 3, next: null, total: 0 },
       badCursor: [400, "invalid_payment_cursor"],
       pastBound: [400, "invalid_payment_cursor"],
-      badActor: [400, "invalid_actor"],
+      badActor: [400, "invalid_actor", "private, no-store"],
       directPaged: { transfers: [direct], totalMicro: "3000000", through: 1, next: null, total: 1 },
       directList: { transfers: [direct], totalMicro: "3000000" },
       totals: {

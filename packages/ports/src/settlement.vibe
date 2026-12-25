@@ -118,7 +118,7 @@ export schema PublicVaultPaymentPage {
   readonly total: number
 }
 
-export const actorVaultPayments = route({ method: "GET", path: "/api/v1/payments/actors/:id/vault-payments", access: "public", limitKib: 1, request: undefined, answer: PublicVaultPaymentPage, rejected: "rejected", cache: "private" })
+export const actorVaultPayments = route({ method: "GET", path: "/api/v1/payments/actors/:id/vault-payments", access: "public", limitKib: 1, request: undefined, answer: PublicVaultPaymentPage, rejected: "rejected", cache: "private", refusalHeaders: { "cache-control": "private, no-store" } })
 
 export schema CycleFileReference {
   readonly sha256: string
