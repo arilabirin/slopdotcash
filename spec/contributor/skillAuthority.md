@@ -72,7 +72,9 @@ pure def selectRole(s: SkillRead, selection: Selection): SkillRead = { ...s, sel
 ### Retry transient transport failures up to three attempts
 
 Each object read has at most three attempts. Delays after the first two
-transient failures are two and four seconds. TLS certificate failures are
+transient failures are two and four seconds. A response body that ends
+before its declared length, or an incomplete chunked body, is a transient
+transport failure. TLS certificate failures are
 integrity failures. HTTP rate-limit responses retain the diagnostic and fail
 the read. A digest, authority, certificate or size failure never authorizes a
 retry of that object. A retry starts again at the original authority. Once

@@ -337,6 +337,13 @@ const stallServerScript = `
         request.socket.destroy();
         return;
       }
+      if (failureMode === "truncate" || failureMode === "truncate-chunked") {
+        const body = JSON.stringify(responses[request.url] ?? {});
+        if (failureMode === "truncate") response.setHeader("content-length", Buffer.byteLength(body));
+        response.setHeader("content-type", "application/json");
+        response.write(body.slice(0, Math.max(1, Math.floor(body.length / 2))), () => request.socket.end());
+        return;
+      }
       setTimeout(respond, stallMs);
     } else {
       respond();
@@ -406,7 +413,7 @@ function listening(child: ChildProcess, what: string): Promise<Server> {
 }
 
 /** @throws {Error} */
-export function startStallServer(options: { readonly responsesPath: string; readonly requestLog: string; readonly stallPattern: string; readonly stallMs: number; readonly stallCount: number; readonly failureMode?: "stall" | "disconnect" }): Promise<Server> {
+export function startStallServer(options: { readonly responsesPath: string; readonly requestLog: string; readonly stallPattern: string; readonly stallMs: number; readonly stallCount: number; readonly failureMode?: "stall" | "disconnect" | "truncate" | "truncate-chunked" }): Promise<Server> {
   writeFileSync(options.requestLog, "");
   const child = spawn(process.execPath, ["-e", stallServerScript, options.responsesPath, options.stallPattern, String(options.stallMs), String(options.stallCount), options.requestLog, options.failureMode ?? "stall"], { stdio: ["ignore", "pipe", "inherit"] });
   return listening(child, "stall server");

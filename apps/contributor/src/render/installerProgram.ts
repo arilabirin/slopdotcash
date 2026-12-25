@@ -182,6 +182,7 @@ def fetch_bytes_once(url, limit, expected_origin, authenticated=False):
             elif origin_identity(final_url) != origin_identity(expected_origin):
                 raise ValueError("authenticated request redirected to another authority")
             content_length = response.headers.get("Content-Length")
+            declared_length = None
             if content_length is not None:
                 try:
                     declared_length = int(content_length)
@@ -190,6 +191,12 @@ def fetch_bytes_once(url, limit, expected_origin, authenticated=False):
                 if declared_length < 0 or declared_length > limit:
                     raise ValueError("remote response exceeds its declared size limit")
             contents = response.read(limit + 1)
+            if declared_length is not None and len(contents) != declared_length:
+                raise RetryableDownloadError("truncated response body")
+    except RetryableDownloadError:
+        raise
+    except http.client.IncompleteRead as error:
+        raise RetryableDownloadError("truncated response body") from error
     except urllib.error.HTTPError as error:
         if error.code >= 500:
             raise RetryableDownloadError(f"HTTP {error.code}") from error
@@ -653,6 +660,7 @@ function skillPathMatches(skillName: string, skillRepositoryPath: string): boole
 const installerPythonProgram = `import binascii
 import ctypes
 import hashlib
+import http.client
 import io
 import json
 import math

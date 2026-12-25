@@ -351,6 +351,8 @@ export async function slowAndClosedConnectionsRetryAtMostThreeTimes(): Promise<v
     { label: "timeout-exhaust", stallPattern: "/contents/", stallCount: 99, failureMode: "stall", stallMs: 1500, recovers: false },
     { label: "disconnect-recover", stallPattern: "/git/commits/", stallCount: 1, failureMode: "disconnect", stallMs: 0, recovers: true },
     { label: "disconnect-exhaust", stallPattern: "/contents/", stallCount: 99, failureMode: "disconnect", stallMs: 0, recovers: false },
+    { label: "truncate-recover", stallPattern: "/git/commits/", stallCount: 1, failureMode: "truncate", stallMs: 0, recovers: true },
+    { label: "truncate-chunked-recover", stallPattern: "/git/commits/", stallCount: 1, failureMode: "truncate-chunked", stallMs: 0, recovers: true },
   ] as const;
   for (const scenario of cases) {
     const f = updatedFixture(scenario.label);
