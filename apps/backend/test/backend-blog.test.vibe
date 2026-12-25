@@ -214,6 +214,7 @@ layer(Layer.merge(Backend, webCrypto), { excludeTestServices: true, timeout: "60
     const put = (at: string, part: number, data: Uint8Array, type = "video/mp4") => area.request(`${at}/${part}`, { method: "PUT", body: data, headers: { "content-type": type } })
     const putLastPart = (at: string) => put(at, 2, video.slice(8 * mebibyte))
 
+    try same(code(try reserve({ sizeBytes: 600 * mebibyte })), [413, "media_too_large"])
     try same([
       code(try putLastPart(oldPath)),
       code(try put(path, 3, video.slice(0, 4096))),
