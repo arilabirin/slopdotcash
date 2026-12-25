@@ -155,7 +155,9 @@ author's GitHub user ID, the project, the repository, the pull request
 node, the server-recorded mark and opened-event timestamps, and the
 [merge or close GitHub reported](./traceServer.md) for that pull request on
 that run, if any, in the
-order the events were recorded, a page at a time. Slopbot's
+order the events were recorded, a page at a time. Events recorded at
+the same instant keep that recording order, and a reader that keeps
+its cursor misses no later event. Slopbot's
 label already makes the same fact public. The feed lists closed and banned
 accounts too, since the mark keeps a pull request out of ordinary Points
 whoever holds the account. A run that is not marked lists nothing.
