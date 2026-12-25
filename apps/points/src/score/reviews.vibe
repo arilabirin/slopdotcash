@@ -226,7 +226,8 @@ effect function allocateValueReviews(pull: Source, acceptedAt: number, candidate
     try recorded(pull.id, { type: "recordReview", evidence })
     byActor.set(actor, [...(byActor.get(actor) ?? []), candidate])
     const source = sources.get(actor)
-    if (source === undefined || candidate.points > source.points) sources.set(actor, candidate)
+    if (source === undefined) sources.set(actor, candidate)
+    else if (candidate.points > source.points) sources.set(actor, { ...source, points: candidate.points, valued: candidate.valued })
   }
   const record = try book.get(pull.id)
   const poolThirds = poolPoints(record) / 10
@@ -234,7 +235,7 @@ effect function allocateValueReviews(pull: Source, acceptedAt: number, candidate
   for (const [index, reviewer] of record.reviewers.entries()) {
     const source = sources.get(reviewer.actor)
     if (source === undefined) continue
-    const repeats = (byActor.get(reviewer.actor) ?? []).filter((candidate) => candidate !== source)
+    const repeats = (byActor.get(reviewer.actor) ?? []).filter((candidate) => candidate.review.id !== source.review.id)
     const shareThirds = reviewShare(record, reviewer) / 10
     if (shareThirds === 0) {
       for (const candidate of [source, ...repeats]) exclude(candidate.review, "review-credit-zero-share")

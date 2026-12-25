@@ -639,6 +639,34 @@ it.effect('Author review limit: from January 2027 a reviewer earns credit for th
   }))
 })
 
+it.effect('Repeat review: a later higher band raises the share without moving the credited review from its first qualification (spec/points/reviews.md, "Review records preserve first qualification and highest band"; spec/points/reviews.md, "At most five reviews of one author earn credit per reviewer, project and month")', () => effect {
+  const repeated = pull(1401, "2027-02-02T12:00:00Z", vic, [commit("q1401", vic, 10, 2)], {
+    assessment: assessment("large", "head-1401", "b", "Large change."),
+    reviewValues: [valued("PRR_q1", "triage"), valued("PRR_q2", "deep")],
+    reviews: [
+      review("PRR_q1", rev1, "APPROVED", "2027-01-31T09:00:00Z", substantive),
+      review("PRR_q2", rev1, "CHANGES_REQUESTED", "2027-02-01T09:00:00Z", substantive),
+    ],
+  })
+  const scoring = try scoreSnapshot(facts([repeated], { windowFrom: "2027-01-01T00:00:00.000Z", windowTo: "2027-02-05T00:00:00.000Z" }))
+  const credited = scoring.ledger.find((event) => event.category === "substantive-review")
+  try Effect.try(() => assert.deepStrictEqual(plain({
+    id: credited?.id,
+    occurredAt: credited?.occurredAt,
+    source: credited?.source.id,
+    scoreThirds: credited?.scoreThirds,
+    reason: credited?.reason,
+    excluded: scoring.reviewExclusions.map((exclusion) => [exclusion.reviewId, exclusion.reason]),
+  }), {
+    id: "PR_1401:value-review:PRR_q1",
+    occurredAt: "2027-01-31T09:00:00Z",
+    source: "PRR_q1",
+    scoreThirds: 3,
+    reason: "Provisional deep review value; reviewer 1 of 1 credited, 3 of 3 review-credit thirds: Finding of PRR_q2. Answered before merge.",
+    excluded: [["PRR_q2", "already-awarded-reviewer"]],
+  }))
+})
+
 it.effect('Closed window bound: a closed unmerged pull request closed exactly at the window end is outside its census, while one closed a millisecond earlier is admitted (spec/points/window.md, "A window spans exactly 35 days and never moves back"; spec/points/window.md, "Each permanent ID is recorded once with the reason it counts or not")', () => effect {
   const atWindowEnd = closed(804, "2026-11-16T00:00:00.000Z", oscar, [commit("o4", oscar, 3, 0)], {
     assessment: assessment("small", "head-804", "a", "Closed change."),

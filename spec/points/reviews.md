@@ -25,7 +25,10 @@ Discovered by the proof review, an empty synthetic review state with a
 five-Point assessment satisfied the prior invariants and accepted a first
 review below the ten-Point minimum. Assessments are now one of the published
 size bands, which all meet the minimum. The merged pull request pool records
-the merge time once, and every credited review precedes it. Once
+the merge time once, and every credited review precedes it. A later review by
+the same reviewer may raise the band, but the credited review keeps the first
+qualifying review's identity and submission time, so its window and
+author-limit month are the first qualification's. Once
 the shares are written to the Points journal the record is closed; a later
 assessment or review appends a correction there instead.
 
