@@ -86,6 +86,7 @@ layer(Layer.mergeAll(Started, webCrypto, NodeServices.layer), { excludeTestServi
     try register("sprockets", { rewardStartAt: "2026-12-03T00:00:00.000Z" })
     provide d1(db) {
       try (try D1).run(sql`INSERT INTO points_members (actor_id, github_id, login, joined_at, public) VALUES (${ada}, '1101', 'ada', '2026-08-01T00:00:00.000Z', 1)`)
+      try (try D1).run(sql`INSERT INTO points_members (actor_id, github_id, login, joined_at, public) VALUES (${btoa("04:User1103")}, '1103', 'legacy-member', '2026-08-01T00:00:00.000Z', 1)`)
     }
     const novemberWidgets = try merged("widgets", ada, "ada", "101", 30, "2026-11-22T00:00:00.000Z")
     const { id: firstId, ...firstBody } = novemberWidgets
@@ -100,11 +101,13 @@ layer(Layer.mergeAll(Started, webCrypto, NodeServices.layer), { excludeTestServi
       try merged("sprockets", ada, "ada", "6", 15, "2026-12-04T00:00:00.000Z"),
       try merged("widgets", ada, "ada", "90", 20, "2026-10-15T00:00:00.000Z"),
       try merged("widgets", grace, "grace", "121", 30, "2026-12-03T00:00:00.000Z"),
+      try merged("widgets", userNodeId(1103), "legacy-member", "201", 25, "2026-12-02T00:00:00.000Z"),
     ]
     const coverage = [{ repository: "acme/widgets", from: "2026-10-01T00:00:00.000Z", to: "2026-12-05T06:00:00.000Z", digest: "c".repeat(64) }]
     try importBatch({ schemaVersion: "1", ruleVersion: "slop-points-v1", generatedAt, coverage, revisions })
     const answer = try pointsOf("1101", "2026-11")
     const october = try pointsOf("1101", "2026-10")
+    const legacyMember = try pointsOf("1103", "2026-11")
     const memberPlan = try planOf("SELECT r.payload FROM points_revisions r WHERE json_extract(r.payload, '$.award.actor.id') IN (SELECT value FROM json_each(?)) AND json_extract(r.payload, '$.award.occurredAt') >= ? AND json_extract(r.payload, '$.award.occurredAt') < ? AND NOT EXISTS (SELECT 1 FROM points_revisions s WHERE s.previous = r.id) ORDER BY r.source_key", JSON.stringify([ada]), "2026-11-01T00:00:00.000Z", "2026-12-01T00:00:00.000Z")
     const ledgerPlan = try planOf("SELECT r.payload FROM points_revisions r WHERE json_extract(r.payload, '$.award.projectId') = ? AND json_extract(r.payload, '$.award.occurredAt') >= ? AND json_extract(r.payload, '$.award.occurredAt') < ? AND NOT EXISTS (SELECT 1 FROM points_revisions s WHERE s.previous = r.id) ORDER BY r.source_key", "widgets", "2026-11-01T00:00:00.000Z", "2026-12-01T00:00:00.000Z")
     assert.deepStrictEqual(empty, {
@@ -118,6 +121,7 @@ layer(Layer.mergeAll(Started, webCrypto, NodeServices.layer), { excludeTestServi
       closedMonth: { period: "2026-11", projects: [{ projectId: "widgets", points: 45 }], unverified: ["gadgets"] },
     })
     assert.deepStrictEqual(october.closedMonth, { period: "2026-10", projects: [{ projectId: "widgets", points: 20 }], unverified: [] })
+    assert.deepStrictEqual(legacyMember.currentMonth, { period: "2026-12", projects: [{ projectId: "widgets", points: 25 }] })
     for (const plan of [memberPlan, ledgerPlan]) {
       assert.isFalse(plan.some((detail) => /\bSCAN (r|s)\b/u.test(detail)), plan.join("; "))
       assert.isTrue(plan.some((detail) => /^SEARCH s USING COVERING INDEX sqlite_autoindex_points_revisions_\d+ \(previous=\?\)$/u.test(detail)), plan.join("; "))

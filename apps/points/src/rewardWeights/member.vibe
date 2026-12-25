@@ -15,6 +15,15 @@ function legacyNodeId(githubId: string) {
   return btoa(`04:User${githubId}`)
 }
 
+function currentNodeId(githubId: string) {
+  if (!/^[1-9][0-9]*$/u.test(githubId)) return ""
+  const id = BigInt(githubId)
+  const wide = id > 0xffffffffn
+  const bytes = [0x92, 0x00, wide ? 0xcf : 0xce]
+  for (let shift = wide ? 56n : 24n; shift >= 0n; shift -= 8n) bytes.push(Number((id >> shift) & 0xffn))
+  return `U_${btoa(String.fromCharCode(...bytes)).replaceAll("+", "-").replaceAll("/", "_").replaceAll("=", "")}`
+}
+
 effect function periodNamed(cycle: string) {
   const period = periodOfCycle(cycle)
   if (period === undefined) throw new RowMismatch({ text: cycle, issue: "a Points month is not YYYY-MM" })
@@ -57,7 +66,7 @@ export effect function memberPoints(githubId: string, months: MemberMonths) {
   const currentFrom = monthStart(current)
   const batch = try currentPointsBatch()
   const member = try first(MemberActorRow, sql`SELECT actor_id FROM points_members WHERE github_id = ${githubId}`)
-  const actors = [...new Set([member?.actor_id ?? "", legacyNodeId(githubId)].filter((id) => id !== ""))]
+  const actors = [...new Set([member?.actor_id ?? "", legacyNodeId(githubId), currentNodeId(githubId)].filter((id) => id !== ""))]
   const currentRows = new Map<string, Row[]>()
   for (const revision of try memberRevisions(actors, currentFrom, monthStart(current + 1))) {
     currentRows.set(revision.award.projectId, [...currentRows.get(revision.award.projectId) ?? [], revision])
