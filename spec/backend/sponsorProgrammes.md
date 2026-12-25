@@ -24,7 +24,9 @@ months, the recorded 10% (`1000` basis points) off-chain programme fee rate, an
 immutable HTTPS `rulesUrl` paired with its 64-hex `rulesSha256` digest, and
 accepted programme terms (`termsVersion` and `termsSha256`). Deposits require
 recorded rules and accepted terms and increase both the deposited balance and
-the append-only public receipt count.
+the append-only public receipt count. The public receipt list is in the
+order the receipts were recorded; receipts recorded at the same instant
+keep that recording order.
 
 ```quint
 type SponsorActor = Sponsor | ProjectOwner | Settlement | BacklogMonitor

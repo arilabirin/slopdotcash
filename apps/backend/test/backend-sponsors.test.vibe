@@ -515,4 +515,18 @@ layer(Layer.merge(DirectDb, webCrypto), { excludeTestServices: true, timeout: "1
       kinds: ["out_of_rotation"],
     })
   })
+
+  it.effect(`listReceipts keeps recording order for receipts recorded at the same instant (${storySetup})`, () => effect {
+    const db = try D1
+    const digest = "c".repeat(64)
+    const nowIso = "2026-12-08T12:00:00.000Z"
+    const manifest = JSON.stringify({ id: "proj-order", status: "active", listingTier: "community", reward: { kind: "monthly-pool", monthlyCapMinor: "1000000000" }, repositories: [{ id: "owner/proj-order", githubUrl: "https://github.com/owner/proj-order" }] })
+    try db.run(sql`INSERT INTO project_revisions (project_id, revision, manifest, manifest_sha256, reason, created_at) VALUES ('proj-order', 1, ${manifest}, ${digest}, 'Registered', ${nowIso})`)
+    try db.run(sql`INSERT INTO projects (id, status, revision, manifest, manifest_sha256, created_at, updated_at) VALUES ('proj-order', 'active', 1, ${manifest}, ${digest}, ${nowIso}, ${nowIso})`)
+    try db.run(sql`INSERT INTO sponsor_programmes (id, project_id, sponsor_github_id, sponsor_login, sponsor_name, sponsor_website, start_month, months, monthly_budget_minor, asset, network, rules_url, rules_sha256, terms_version, terms_sha256, terms_accepted_at, fee_basis_points, deposited_minor, spent_minor, reallocated_minor, refunded_minor, out_of_rotation, created_at, updated_at) VALUES ('prog-order', 'proj-order', '200', 'sponsor-200', 'Acme', NULL, '2026-12', 3, '1000000', 'USDC', 'base', 'https://acme.example/rules', ${digest}, '2026-12-01', ${digest}, ${nowIso}, 1000, '1000000', '0', '0', '0', 1, ${nowIso}, ${nowIso})`)
+    try db.run(sql`INSERT INTO sponsor_programme_receipts (id, programme_id, kind, month, amount_minor, target_project_id, tx_hash, note, recorded_at) VALUES ('rcpt-zzzzzzzz', 'prog-order', 'out_of_rotation', NULL, '0', NULL, NULL, 'Project fell out of rotation under the backlog rule.', ${nowIso})`)
+    try db.run(sql`INSERT INTO sponsor_programme_receipts (id, programme_id, kind, month, amount_minor, target_project_id, tx_hash, note, recorded_at) VALUES ('rcpt-aaaaaaaa', 'prog-order', 'refund_intent', NULL, '1', NULL, NULL, '', ${nowIso})`)
+    const receipts = try listReceipts("prog-order")
+    try same(receipts.map((entry) => entry.kind), ["out_of_rotation", "refund_intent"])
+  })
 })

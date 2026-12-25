@@ -218,7 +218,7 @@ export effect function loadProgrammeRow(programmeId: string, nowMs: number) {
 }
 
 export effect function listReceipts(programmeId: string) {
-  return (try rows(ReceiptRow, sql`SELECT ${receiptColumns} FROM sponsor_programme_receipts WHERE programme_id = ${programmeId} ORDER BY recorded_at ASC, id ASC LIMIT 500`)).map(receiptOfRow)
+  return (try rows(ReceiptRow, sql`SELECT ${receiptColumns} FROM sponsor_programme_receipts WHERE programme_id = ${programmeId} ORDER BY recorded_at ASC, rowid ASC LIMIT 500`)).map(receiptOfRow)
 }
 
 export effect function listIntents(programmeId: string) {
