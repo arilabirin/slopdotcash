@@ -269,6 +269,40 @@ layer(webCrypto, { excludeTestServices: true, timeout: "900 seconds" })((it) => 
     }))
   })
 
+  it.effect('A complete newer snapshot zeroes the recorded credit of a reverted merge when the archived snapshot names the repository by its registered alias after a rename (spec/points/journal.md, "A complete newer snapshot zeroes superseded credit inside its window"; spec/points/reverts.md, "Story: Take back credit for a merge that a later merge reverts")', () => effect {
+    const history = try promise(() => historyText())
+    const file = try promise(() => snapshotFile())
+    const snapshot = try decodeSnapshot(file.value)
+    const digest = try sha256Hex(file.text)
+    const store = try openStore(history, null, [])
+    try applySnapshots(store, repositoriesOf(registry, {}), [{ snapshot, digest }], recordedAt)
+    const victim = [...store.latest.values()].find((entry: Row) => entry.sourceDigest === digest && entry.award.category === "merged-pull-request" && entry.award.amount > 0 &&
+      entry.award.occurredAt >= snapshot.window.from && entry.award.occurredAt < snapshot.window.to)
+    const source = snapshot.ledger.find((event) => event.source.id === victim?.award.sourceId)
+    const renamedEntry = (entry: (typeof registry.registered)[number]) => entry.id === source?.repository
+      ? { ...entry, id: `${entry.id}-renamed`, name: `${entry.name}-renamed`, githubUrl: `${entry.githubUrl}-renamed`, aliases: [entry.id] }
+      : entry
+    const renamed = { ...registry, registered: registry.registered.map(renamedEntry), targets: registry.targets.map(renamedEntry) }
+    const repositories = repositoriesOf(renamed, {})
+    const reverted: LeaderboardSnapshot = {
+      ...snapshot,
+      generatedAt: "2026-10-02T00:00:00.000Z",
+      ledger: snapshot.ledger.filter((event) => pullPath(event.source.url) !== pullPath(source?.source.url ?? "")),
+      valueAssessmentCoverage: [{ pullRequestId: source?.source.id ?? "", repository: source?.repository ?? "", pullRequestNumber: source?.source.number ?? 0, status: "reverted", recordDigest: null, revertedBy: 9999 }],
+    }
+    const revertedDigest = try sha256Hex(JSON.stringify(reverted))
+    try applySnapshots(store, repositories, [{ snapshot: reverted, digest: revertedDigest }], recordedAt)
+    try Effect.try(() => assert.deepStrictEqual({
+      found: victim !== undefined && source !== undefined,
+      renamedRepository: renamed.registered.find((entry) => entry.aliases.includes(source?.repository ?? ""))?.id,
+      openAmount: store.latest.get(victim?.award.key ?? "")?.award.amount,
+    }, {
+      found: true,
+      renamedRepository: `${source?.repository ?? ""}-renamed`,
+      openAmount: 0,
+    }))
+  })
+
   it.effect(`A revert of a revert restores recorded credit that an earlier snapshot zeroed while its month is open (spec/points/reverts.md, "A merge that an effective revert reverts is reverted, and a revert of a revert restores it"; spec/points/journal.md, "A recorded award follows the latest complete snapshot's score")`, () => effect {
     const history = try promise(() => historyText())
     const file = try promise(() => snapshotFile())

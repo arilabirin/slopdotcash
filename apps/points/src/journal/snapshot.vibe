@@ -290,10 +290,14 @@ effect function checkOmissions(store: Store, repositories: Repositories, snapsho
 interface Superseding { readonly sourceId: string; readonly effectiveAt: string; readonly reason: string }
 interface Zeroing { readonly row: Row; readonly supersession: Supersession; readonly effectiveAt: string }
 
+function canonicalRepository(repositories: Repositories, repository: string) {
+  return findRepository(repositories.registry, repository)?.id ?? repository
+}
+
 function projectCollected(repositories: Repositories, snapshot: LeaderboardSnapshot, projectId: string, month: string) {
   return repositories.registry.targets.every((repository) => repository.projectId !== projectId ||
     (countsFromOf(repositories, repository.id)?.slice(0, 7) ?? "") > month ||
-    snapshot.repositories.some((collected) => collected.id === repository.id))
+    snapshot.repositories.some((collected) => canonicalRepository(repositories, collected.id) === repository.id))
 }
 
 effect function decidedBy(event: ScoreEvent | undefined) {
@@ -313,7 +317,7 @@ effect function supersededBy(store: Store, chosen: Superseding | undefined) {
 effect function supersessions(store: Store, repositories: Repositories, snapshot: LeaderboardSnapshot, digest: string, before: ReadonlyArray<Row>, supplied: ReadonlySet<string>, ownRecordMerges: ReadonlySet<string>, owned: ReadonlySet<string>, preserveHeld: boolean) {
   const coverageByNumber = new Map<string, ValueCoverage>()
   for (const row of snapshot.valueAssessmentCoverage ?? []) {
-    const key = `${row.repository}\u0000${row.pullRequestNumber}`
+    const key = `${canonicalRepository(repositories, row.repository)}\u0000${row.pullRequestNumber}`
     if (!coverageByNumber.has(key)) coverageByNumber.set(key, row)
   }
   const excluded = new Set<string>()
@@ -332,7 +336,7 @@ effect function supersessions(store: Store, repositories: Repositories, snapshot
     if (event.actor.kind !== "User" || !workCounts(repositories, event.repository, event.occurredAt) || source === undefined || event.scoreDecisionAt === undefined) continue
     parents.set(event.source.url.split("#")[0] ?? "", event)
     if (event.category === "merged-pull-request" && event.workUnitId !== undefined && source.startsWith("value:") && (event.scoreThirds ?? event.points) > 0) {
-      joints.set(`${event.repository}\u0000${source}`, event)
+      joints.set(`${canonicalRepository(repositories, event.repository)}\u0000${source}`, event)
     }
   }
   const successorDecisions = new Map<string, Superseding | null>()
