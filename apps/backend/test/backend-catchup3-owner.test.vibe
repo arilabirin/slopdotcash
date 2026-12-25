@@ -365,6 +365,7 @@ layer(Layer.merge(Backend, webCrypto), { excludeTestServices: true, timeout: "18
       chain: { escrow: { ...escrow, chain: "ethereum" } },
       noList: { escrow: Object.fromEntries(Object.entries(escrow).filter(([key]) => key !== "deployments")) },
       noAsset: { rewardAsset: undefined },
+      chainNull: { escrow: { ...escrow, chain: null }, rewardAsset: undefined, reward: { ...rewardOf(pool), chain: null, currency: null } },
       oldFee: { reward: { ...rewardOf(pool), feeBasisPoints: 100 } },
       stablecoinAsToken: { rewardAsset: { network: "base", kind: "token", address: baseUsdc, symbol: "USDC" } },
       impliedCurrency: { escrow: undefined, rewardAsset: undefined, reward: { ...rewardOf(active.manifest), currency: "SLOP" } },

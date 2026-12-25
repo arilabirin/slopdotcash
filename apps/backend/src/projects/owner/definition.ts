@@ -822,6 +822,7 @@ function validateProjectDefinition(value: unknown, { trusted, historical }: Defi
   const escrow = project.escrow === undefined ? undefined : record(project.escrow, "project.escrow");
   const reward = isRecord(project.reward) ? project.reward : undefined;
   if (escrow !== undefined) {
+    if (!isEscrowChain(escrow.chain)) fail("project.escrow chain is unsupported");
     if (reward?.kind !== "monthly-pool") fail("External prize shares must be funded and converted before escrow activation");
     if (reward.paymentMode !== "disabled") fail("Escrow migration cannot leave the legacy payment path enabled");
   }
