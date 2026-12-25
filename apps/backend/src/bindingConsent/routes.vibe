@@ -291,7 +291,8 @@ effect function solanaBind(actor: Actor, step: SolanaStep) {
   const caseId = caseOf(sent.loaded.found.ledger)
   const ready = plan.admitted ? try admittedPayment(scope, rows) : sent.loaded.found.payment
   if (ready === undefined) return try die(new Error("a ready Solana binding has no open payout attempt"))
-  const prize = prizeTarget(listed ?? [], ready.network, ready.vault)
+  if (listed === undefined) throw refused(rows.paymentsUnavailable)
+  const prize = prizeTarget(listed, ready.network, ready.vault)
   if (prize && caseId !== undefined) throw refused(rows.bindingPendingOrRejected)
   const fetcher = prize ? attesters.prize : caseId === undefined ? attesters.ordinary : attesters.privateScope
   if (fetcher === undefined) throw refused(rows.identityAttesterUnavailable)
