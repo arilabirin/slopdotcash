@@ -283,6 +283,10 @@ it.live('A conflicting author link or changed commit metadata fails the read and
   const steps = try Effect.provide(effect {
     const unlinked = try loader.hydrate(world.repositoryNodeId, [{ ...identity, author: null }])
     const linked = try loader.hydrate(world.repositoryNodeId, [{ ...identity, author: actor("linus") }])
+    const paired = { ...identity, author: actor("linus"), message: "Pair up\n\nCo-authored-by: Grace <102+grace@users.noreply.github.com>", coAuthors: [actor("grace")] }
+    try loader.hydrate(world.repositoryNodeId, [paired])
+    const bareAfterPaired = try loader.hydrate(world.repositoryNodeId, [{ ...identity, author: actor("linus") }])
+    const pendingOrder = try commitLineLoader().hydrate(world.repositoryNodeId, [paired, { ...identity, author: actor("linus") }])
     const conflicting = loader.hydrate(world.repositoryNodeId, [{ ...identity, author: actor("grace") }]) catch (error) => refused(error)
     const changed = loader.hydrate(world.repositoryNodeId, [{ ...identity, parentCount: 2, author: null }]) catch (error) => refused(error)
     const aliased = loader.hydrate(world.repositoryNodeId, [{ ...identity, id: "C_other", author: null }]) catch (error) => refused(error)
@@ -304,18 +308,25 @@ it.live('A conflicting author link or changed commit metadata fails the read and
     }
     const unrecovered = unrecoverable catch (error) => refused(error)
     return {
-      repaired: unlinked[0]?.author?.login ?? null, same: unlinked[0] === linked[0], conflicting, changed, aliased, lineBatches,
+      repaired: unlinked[0]?.author?.login ?? null,
+      observedCoAuthors: (bareAfterPaired[0]?.coAuthors ?? []).map((author) => author.login),
+      observedMessage: bareAfterPaired[0]?.message?.startsWith("Pair up") ?? false,
+      pendingCoAuthors: (pendingOrder[0]?.coAuthors ?? []).map((author) => author.login),
+      same: unlinked[0] === linked[0], conflicting, changed, aliased, lineBatches,
       split: { oids: split.map((commit) => commit.oid), requests: splitRequests },
       recovered: { calls: recovered, first: [recovery[0]?.additions, recovery[0]?.deletions], second: recovery[1]?.oid, unrecovered },
     }
   }, githubLayer(world))
   try same(steps, {
     repaired: "linus",
+    observedCoAuthors: ["grace"],
+    observedMessage: true,
+    pendingCoAuthors: ["grace"],
     same: true,
     conflicting: "Commit statistics changed linked commit author",
     changed: "Commit statistics changed immutable commit metadata",
     aliased: "Commit statistics identity changed for an immutable SHA",
-    lineBatches: 1,
+    lineBatches: 2,
     split: { oids: [world.commits.grace, world.commits.linus], requests: maxGraphqlRequestAttempts + 2 },
     recovered: { calls: [`${world.repositoryNodeId}:${world.commits.grace}`], first: [7, 2], second: world.commits.linus, unrecovered: "CommitStatisticsUnavailable" },
   })

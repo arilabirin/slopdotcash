@@ -35,6 +35,25 @@ export effect function mergedCommitAuthor(earlier: Actor | null, current: Actor 
   return current ?? earlier
 }
 
+interface Observation {
+  readonly author: Actor | null
+  readonly message?: string
+  readonly coAuthors?: ReadonlyArray<Actor>
+}
+
+function mergedObservation(earlier: Observation, current: Observation, author: Actor | null): Observation {
+  const coAuthors: Actor[] = []
+  for (const actor of [...earlier.coAuthors ?? [], ...current.coAuthors ?? []]) {
+    if (!coAuthors.some((kept) => kept.id === actor.id)) coAuthors.push(actor)
+  }
+  const message = earlier.message ?? current.message
+  return {
+    author,
+    ...(message === undefined ? {} : { message }),
+    ...(coAuthors.length === 0 ? {} : { coAuthors }),
+  }
+}
+
 function sameIdentity(left: Pick<OutcomeCommit, "oid" | "parentCount">, right: OutcomeCommitIdentity) {
   return left.oid === right.oid && left.parentCount === right.parentCount
 }
@@ -46,7 +65,7 @@ export function commitLineLoader<E = never, R = never>(recover?: RecoverStatisti
     effect hydrate(repositoryNodeId: string, commits: ReadonlyArray<OutcomeCommitIdentity>) {
       const pending = new Map<string, OutcomeCommitIdentity>()
       const pendingBySha = new Map<string, string>()
-      const authorUpdates = new Map<string, Actor | null>()
+      const authorUpdates = new Map<string, Observation>()
       for (const commit of commits) {
         try commitSha(commit.oid, "commit statistics SHA")
         if (!Number.isSafeInteger(commit.parentCount) || commit.parentCount < 0) throw new MergedRecordInvalid({ message: "Commit parent count must be a non-negative integer" })
@@ -56,13 +75,13 @@ export function commitLineLoader<E = never, R = never>(recover?: RecoverStatisti
         const cached = byId.get(commit.id)
         if (cached !== undefined) {
           if (cached.repositoryNodeId !== repositoryNodeId || !sameIdentity(cached.outcome, commit)) throw new MergedRecordInvalid({ message: "Commit statistics changed immutable commit metadata" })
-          const prior = authorUpdates.has(commit.id) ? authorUpdates.get(commit.id) ?? null : cached.outcome.author
-          authorUpdates.set(commit.id, try mergedCommitAuthor(prior, commit.author))
+          const prior = authorUpdates.get(commit.id) ?? cached.outcome
+          authorUpdates.set(commit.id, mergedObservation(prior, commit, try mergedCommitAuthor(prior.author, commit.author)))
           continue
         }
         const earlier = pending.get(commit.id)
         if (earlier !== undefined && (earlier.oid !== commit.oid || earlier.parentCount !== commit.parentCount)) throw new MergedRecordInvalid({ message: "Commit statistics changed immutable commit metadata" })
-        pending.set(commit.id, { ...commit, author: try mergedCommitAuthor(earlier?.author ?? null, commit.author) })
+        pending.set(commit.id, { ...commit, ...mergedObservation(earlier ?? { author: null }, commit, try mergedCommitAuthor(earlier?.author ?? null, commit.author)) })
         pendingBySha.set(shaKey, commit.id)
       }
       const staged = new Map<string, Cached>()
@@ -130,9 +149,12 @@ export function commitLineLoader<E = never, R = never>(recover?: RecoverStatisti
           memo?.record([repositoryNodeId, expected.id, expected.oid, node.additions, node.deletions])
         }
       }
-      for (const [id, author] of authorUpdates) {
+      for (const [id, observation] of authorUpdates) {
         const cached = byId.get(id)
-        if (cached !== undefined) cached.outcome.author = author
+        if (cached === undefined) continue
+        cached.outcome.author = observation.author
+        if (observation.message !== undefined) cached.outcome.message = observation.message
+        if (observation.coAuthors !== undefined) cached.outcome.coAuthors = observation.coAuthors
       }
       for (const [id, value] of staged) {
         byId.set(id, value)
