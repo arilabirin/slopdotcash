@@ -133,6 +133,18 @@ function redactUrlForDisplay(parsed: URL): string {
   return `${parsed.origin}${parsed.pathname}`;
 }
 
+function redactTokenFromResponse(value: unknown, token: string): unknown {
+  if (typeof value === "string") return value.replaceAll(token, "[redacted]");
+  if (Array.isArray(value)) return value.map((entry) => redactTokenFromResponse(entry, token));
+  if (typeof value === "object" && value !== null) {
+    return Object.fromEntries(
+      Object.entries(value).map(([key, entry]) => [key.replaceAll(token, "[redacted]"), redactTokenFromResponse(entry, token)]),
+    );
+  }
+  return value;
+}
+
+
 const GLOBAL_SKILLS: readonly SkillRoleSpec[] = [
   { name: "slop", sourcePath: "skills/slop/SKILL.md", publicPath: "SKILL.md", label: "Slop entry skill" },
   { name: "slop-contributor", sourcePath: "skills/slop-contributor/SKILL.md", publicPath: "contribute/SKILL.md", label: "Contributor skill" },
@@ -571,7 +583,7 @@ async function submitSkill(
     installCommand: registry.installCommand(skill.name),
     published: response.ok,
     httpStatus: response.status,
-    response: parsed,
+    response: redactTokenFromResponse(parsed, token),
   };
   if (!response.ok) {
     return {
