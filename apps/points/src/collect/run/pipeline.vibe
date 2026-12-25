@@ -26,7 +26,7 @@ import { type AcceptedReviewHistory, type EvaluatedContribution, type Retained, 
 import { type PenaltyFeedRecord, projectPenaltyState } from "../feeds/penalties.vibe"
 import { type EvaluationPull, evaluationExclusions } from "../feeds/evaluationRuns.vibe"
 import { type Qualification, doublingQualifications } from "../feeds/traces.vibe"
-import { workUnitJournal } from "../feeds/value.vibe"
+import { journalUnserved, workUnitJournal } from "../feeds/value.vibe"
 import { type PullRequestEvidence, evidenceVerificationCandidates, verifyPullRequestEvidence } from "../evidence/artifacts.vibe"
 import { type MergedRepository, type MergedWork, type RepositoryCollection, collectMergedWork, confirmReviewCensus, probeUnavailableSources, withoutItems } from "../merged/collection.vibe"
 import { commitLineLoader } from "../merged/commits.vibe"
@@ -416,7 +416,10 @@ effect function collectDirectCommitInputs(work: MergedWork<OpenCollection>, valu
     }
   }
   for (const collection of work.collections) {
-    const journal = workUnitJournal({ repository: collection.target.id, pinnedNodeId: collection.preflight.id }, null, collection.preflight.id) catch () => undefined
+    const journal = workUnitJournal({ repository: collection.target.id, pinnedNodeId: collection.preflight.id }, null, collection.preflight.id) catch effect (error) => {
+      if (error._tag === "FeedRefused" && error.reason === journalUnserved && error.status === 404) return undefined
+      throw error
+    }
     if (journal === undefined) continue
     for (const row of journal.rows) {
       if (byDigest.has(row.record_digest)) continue
@@ -441,8 +444,7 @@ effect function collectDirectCommitInputs(work: MergedWork<OpenCollection>, valu
   if (unresolvedIds.length > 0) {
     const client = try Graphql
     for (const batch of chunks(unresolvedIds, 100)) {
-      const data = client.execute(directCommitActorsQuery, { ids: batch }) catch () => undefined
-      if (data === undefined) continue
+      const data = try client.execute(directCommitActorsQuery, { ids: batch })
       const nodes = arrayAt(data.nodes, "data.nodes") catch () => []
       for (const [index, raw] of nodes.entries()) {
         if (raw === null || raw === undefined) continue
