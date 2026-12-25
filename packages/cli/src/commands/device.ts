@@ -451,7 +451,21 @@ export async function runDeviceWith(
   const localHost = isWildcard ? (bindHost.includes(":") ? "[::1]" : "127.0.0.1") : urlHost(bindHost);
   const probeUrl = `${protocol}://${localHost}:${String(port)}/`;
   const existingDir = await ops.probeAppDir(probeUrl);
-  const reused = existingDir !== undefined && path.resolve(existingDir) === app.abs;
+  let reused = existingDir !== undefined && path.resolve(existingDir) === app.abs;
+  // A loopback answer alone does not show the server's reach: a wildcard
+  // request must not claim network URLs for a loopback-only server, and an
+  // explicit loopback request must not reuse a server that answers on the
+  // network. Simulator/emulator runs keep reusing a network server.
+  const explicitLoopback = flags.host !== undefined && isLoopback && !flags.ios && !flags.android;
+  if (reused && addresses.length > 0 && (isWildcard || explicitLoopback)) {
+    const networkDirs = await Promise.all(
+      addresses.map((addr) => ops.probeAppDir(`${protocol}://${addr}:${String(port)}/`)),
+    );
+    const onNetwork = networkDirs.some((dir) => dir !== undefined && path.resolve(dir) === app.abs);
+    if ((isWildcard && !onNetwork) || (explicitLoopback && onNetwork)) {
+      reused = false;
+    }
+  }
 
   let activePort = port;
   let startedStop: (() => void) | undefined;
