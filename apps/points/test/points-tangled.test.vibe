@@ -11,6 +11,8 @@ import { admitManifests } from "../src/evaluations/manifests.vibe"
 import { repositoriesOf } from "../src/journal/build.vibe"
 import type { TangledChange } from "../src/client/tangledChange.vibe"
 import { tangled } from "../src/programs/tangled.vibe"
+import { changeOf } from "../src/tangled/change.vibe"
+import { charterCopy } from "../src/tangled/read.vibe"
 import { repositoryRegistry, SnapshotProject } from "../src/programs/registry.vibe"
 import { type TangledWorld, captureStamp, servedRecord, charterProject, fetcherOf, linkOf, ownerDid, pullPage, recordUrl, slopProject } from "./support/tangled.ts"
 import { userNodeId } from "./support/u10/actors.ts"
@@ -324,6 +326,45 @@ it.live(`Prepare Slop awards from Slop's Tangled copy and refuse a project with 
         reason: [],
         admitted: ["evaluations/slopdotcash/award-tangled-1.json"],
         saves: [url],
+      })
+    })
+  }
+})
+
+it.live(`A supplied Tangled change discloses truncated commits and patchless files (spec/points/tangledAwards.md, "An award carries the size Slopbot gave the merge, from 1 to 8 Points")`, () => effect {
+  provide NodeServices.layer, systemGit {
+    const fs = try FileSystem.FileSystem
+    try scoped(effect {
+      const root = try fs.makeTempDirectoryScoped()
+      const source = `${root}/source`
+      try fs.makeDirectory(source)
+      try git(source, ["init", "-q", "-b", "main"])
+      const base = try commit(source, "base", "2026-12-01T00:00:00Z")
+      try git(source, ["checkout", "-q", "-b", "feature"])
+      try fs.writeFile(`${source}/asset.bin`, new Uint8Array([0, 1, 2, 0, 3]))
+      try git(source, ["add", "-A"])
+      try git(source, ["commit", "-q", "-m", "binary asset"])
+      for (let index = 0; index < 100; index += 1) {
+        try git(source, ["commit", "-q", "--allow-empty", "-m", `step ${index}`])
+      }
+      const head = try git(source, ["rev-parse", "HEAD"])
+      try git(source, ["checkout", "-q", "main"])
+      try git(source, ["merge", "-q", "--no-ff", "-m", "merge feature", "feature"], "2026-12-10T12:00:00Z")
+      const merge = try git(source, ["rev-parse", "HEAD"])
+      const change = try changeOf(charterCopy, source, { ticket: 1, author: "did:plc:adaadaadaadaadaadaadaada", title: "Big change", body: "", branch: "main", head }, head, { at: "2026-12-10T12:00:00.000Z", commit: merge, parent: base })
+      try same({
+        commits: change.commits.length,
+        firstMessage: change.commits[0]?.message,
+        binary: change.files.find((file) => file.path === "asset.bin"),
+        limitations: change.limitations,
+      }, {
+        commits: 100,
+        firstMessage: "step 0",
+        binary: { path: "asset.bin", status: "added", additions: 0, deletions: 0 },
+        limitations: [
+          "1 changed files have no patch text to supply (binary, mode-only, empty, or renamed without a content change), so their content is not shown.",
+          "Only the newest 100 commits are listed; earlier commits of this change are left out.",
+        ],
       })
     })
   }

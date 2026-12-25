@@ -53,13 +53,13 @@ function counted(patch: string | undefined, sign: "+" | "-") {
 }
 
 effect function commitsOf(clone: string, base: string, head: string) {
-  const listing = try text(clone, ["log", "-z", "--reverse", `--max-count=${maximumCommits}`, "--format=%H%x1f%P%x1f%ct%x1f%B", `${base}..${head}`])
+  const listing = try text(clone, ["log", "-z", "--reverse", `--max-count=${maximumCommits + 1}`, "--format=%H%x1f%P%x1f%ct%x1f%B", `${base}..${head}`])
   const commits: TangledChangeCommit[] = []
   for (const entry of listing.split("\0").filter((value) => value !== "")) {
     const [sha = "", parents = "", seconds = "", message = ""] = entry.split("\u001f")
     commits.push({ sha, parents: parents.split(" ").filter((parent) => parent !== ""), at: try isoAt(Number(seconds) * 1000), message: message.trim().slice(0, 4000) })
   }
-  return commits
+  return { commits: commits.slice(-maximumCommits), truncated: commits.length > maximumCommits }
 }
 
 effect function policyOf(clone: string, base: string) {
@@ -75,12 +75,14 @@ export effect function changeOf(copy: TangledCopy, clone: string, ticket: Comple
   const limitations: string[] = []
   let characters = 0
   let omitted = 0
+  let patchless = 0
   for (const file of named.slice(0, maximumFiles)) {
     const path = file.paths.at(-1) ?? ""
     const patch = hunks(try text(clone, ["--literal-pathspecs", "diff", ...diff, "--", ...file.paths]))
     const kept = patch !== undefined && characters + patch.length <= maximumPatchCharacters
     if (kept) characters += patch.length
     else if (patch !== undefined) omitted += 1
+    else patchless += 1
     files.push({
       path,
       ...(file.paths.length > 1 ? { previousPath: file.paths[0] ?? "" } : {}),
@@ -92,6 +94,9 @@ export effect function changeOf(copy: TangledCopy, clone: string, ticket: Comple
   }
   if (named.length > maximumFiles) limitations.push(`${named.length - maximumFiles} changed files are not listed.`)
   if (omitted > 0) limitations.push(`The patch text of ${omitted} changed files is left out because the change is too large to supply whole.`)
+  if (patchless > 0) limitations.push(`${patchless} changed files have no patch text to supply (binary, mode-only, empty, or renamed without a content change), so their content is not shown.`)
+  const supplied = try commitsOf(clone, base, head)
+  if (supplied.truncated) limitations.push(`Only the newest ${maximumCommits} commits are listed; earlier commits of this change are left out.`)
   if (landing.commit === head) limitations.push("The branch was fast-forwarded, so only the last commit is certain to be this pull request's own work and only it is supplied.")
   return {
     ticket: ticket.ticket,
@@ -108,7 +113,7 @@ export effect function changeOf(copy: TangledCopy, clone: string, ticket: Comple
     mergedAt: landing.at,
     policy: try policyOf(clone, base),
     files,
-    commits: try commitsOf(clone, base, head),
+    commits: supplied.commits,
     limitations,
   } satisfies TangledChange
 }
