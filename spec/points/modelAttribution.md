@@ -90,7 +90,11 @@ names nothing beyond those four fields and, once GitHub has reported it, the
 merge or close of the pull request the run last opened (its node, outcome,
 time and merge commit; [trace server](../contributor/traceServer.md)). That
 outcome is optional and grants nothing: the claim is matched on the four
-fields alone. A collection that cannot read it grants no trace bonus.
+fields alone. A collection that cannot read it grants no trace bonus. A run
+receipt is claimed by the first source that carries it whether or not it
+carries a supported trace upload: the same client run on a later source is
+excluded as already claimed, so dropping or losing the trace upload never
+makes one signed run attribute two contributions.
 
 ```quint
 type TraceClaim = { serverRun: str, clientRun: str, login: str, digest: str }

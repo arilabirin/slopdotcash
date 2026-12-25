@@ -1,0 +1,51 @@
+import { assert, it } from "@effect/vitest"
+import { assessModelAttribution } from "../src/score/attribution/markers.vibe"
+import { tracedBody } from "./support/catchup3-e1/attribution.ts"
+
+const context = {
+  registry: {
+    byId: new Map(),
+    targets: [],
+    projectIds: [],
+    receipts: [{ id: "widgets", repositories: ["ada/widgets"], skillSourcePath: "skills/widgets/SKILL.md" }],
+  },
+  policies: new Map([["widgets", {
+    id: "widgets",
+    terms: {
+      revision: "widgets-1",
+      receiptPolicy: { state: "pending-authority-activation" as const, activatedAt: null, bindings: [] as const },
+      repositoryLicense: { fileSha256: null },
+      inbound: { fileSha256: null },
+      externalPrize: null,
+    },
+  }]]),
+  finalizedTraces: new Map(),
+}
+
+function source(id: string, body: string) {
+  return {
+    id,
+    artifactId: `PR_${id}`,
+    kind: "body" as const,
+    body,
+    url: `https://github.com/ada/widgets/pull/${id}`,
+    createdAt: "2026-12-01T00:00:00.000Z",
+    updatedAt: "2026-12-01T00:00:00.000Z",
+    author: { id: "U_1", login: "ada", avatarUrl: "https://avatars.githubusercontent.com/ada", url: "https://github.com/ada", kind: "User" },
+  }
+}
+
+it.effect('A run receipt without a supported trace upload is still claimed once, so the same client run cannot attribute a second source (spec/points/modelAttribution.md, "A trace bonus needs a finalized run that Slop recorded")', () => effect {
+  const body = tracedBody("2026-12-01T00:00:00.000Z")
+  const assessment = try assessModelAttribution([source("1", body), source("2", body)], context)
+  assert.strictEqual(assessment.declarations.length, 1)
+  assert.strictEqual(assessment.declarations[0]?.sourceId, "1")
+  assert.strictEqual(assessment.declarations[0]?.run?.traceUpload, null)
+  assert.strictEqual(assessment.invalidMarkers.length, 1)
+  assert.strictEqual(assessment.invalidMarkers[0]?.sourceId, "2")
+  assert.strictEqual(assessment.invalidMarkers[0]?.reason, "run receipt excluded: client run already claimed by 1")
+
+  const single = try assessModelAttribution([source("1", body)], context)
+  assert.strictEqual(single.declarations.length, 1)
+  assert.deepStrictEqual(single.invalidMarkers, [])
+})

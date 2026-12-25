@@ -950,8 +950,11 @@ function attributionsProblem(registry: Registry, snapshot: LeaderboardSnapshot, 
   const claims = new Map<string, string>()
   for (const attribution of attributions) {
     const upload = attribution.run?.traceUpload
-    if (attribution.run === null || upload === null || upload === undefined) continue
-    for (const [kind, value] of [["client run", attribution.run.runId], ["server run", upload.serverRunId], ["trace object", upload.objectId]] as const) {
+    if (attribution.run === null) continue
+    const claimed: ReadonlyArray<readonly [string, string]> = upload === null || upload === undefined
+      ? [["client run", attribution.run.runId]]
+      : [["client run", attribution.run.runId], ["server run", upload.serverRunId], ["trace object", upload.objectId]]
+    for (const [kind, value] of claimed) {
       const prior = claims.get(`${kind}:${value}`)
       if (prior !== undefined) return about([attribution], `snapshot attribution ${attribution.id} reuses ${kind} already claimed by ${prior}`)
       claims.set(`${kind}:${value}`, attribution.id)

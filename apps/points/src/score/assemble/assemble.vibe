@@ -255,7 +255,8 @@ function scoredSources(ledger: ReadonlyArray<ScoreEvent>, sources: AttributionSo
 
 function runClaims(run: { readonly runId: string; readonly traceUpload?: { readonly serverRunId: string; readonly objectId: string } | null } | null): ReadonlyArray<string> {
   const upload = run?.traceUpload ?? null
-  return run === null || upload === null ? [] : [`client run:${run.runId}`, `server run:${upload.serverRunId}`, `trace object:${upload.objectId}`]
+  if (run === null) return []
+  return upload === null ? [`client run:${run.runId}`] : [`client run:${run.runId}`, `server run:${upload.serverRunId}`, `trace object:${upload.objectId}`]
 }
 
 function wellFormed(candidate: ModelAttribution, registry: Registry) {

@@ -386,8 +386,10 @@ export effect function assessModelAttribution(sources: ReadonlyArray<PullTextSou
         continue
       }
       const upload = verifiedRun?.traceUpload ?? null
-      if (verifiedRun !== null && upload !== null) {
-        const claims: ReadonlyArray<readonly [string, string]> = [["client run", verifiedRun.runId], ["server run", upload.serverRunId], ["trace object", upload.objectId]]
+      if (verifiedRun !== null) {
+        const claims: ReadonlyArray<readonly [string, string]> = upload === null
+          ? [["client run", verifiedRun.runId]]
+          : [["client run", verifiedRun.runId], ["server run", upload.serverRunId], ["trace object", upload.objectId]]
         const duplicate = claims.find(([kind, value]) => receiptClaims.has(`${kind}:${value}`))
         if (duplicate !== undefined) {
           const [kind, value] = duplicate
