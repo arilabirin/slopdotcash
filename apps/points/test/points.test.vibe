@@ -6900,7 +6900,11 @@ import { seededGithub, slopbotFake } from fakes
       const noSecret = try answered(unconfigured, `/api/v1/operator/data-files/${"a".repeat(64)}`, { method: "PUT", body: "x", headers: { authorization: `Bearer ${secret}` } })
       const firstDirectory = try written(`${root}/first`, first, "first")
       try fs.writeFileString(`${firstDirectory}/big.part`, "a".repeat(9 * 1024 * 1024))
+      const leaderboardBytes = try fs.readFile(`${firstDirectory}/leaderboard.json`)
+      const leaderboardSha = try sha256Hex(leaderboardBytes)
+      try promise(() => binding.put(`files/${leaderboardSha}`, new TextEncoder().encode(new TextDecoder().decode(leaderboardBytes).replace("first", "xxxxx"))))
       const firstRun = try published(open, binding, firstDirectory, secret)
+      const repaired = try served(binding, "/data/leaderboard.json")
       const big = try liveDataResponse(binding, webRequest(`${origin}/data/big.part`))
       const bigSize = big === undefined ? "release" : try streamed(big)
       const live = try served(binding, "/data/points/0.json")
@@ -6950,11 +6954,12 @@ import { seededGithub, slopbotFake } from fakes
         [previousTag.length > 0, previousTag !== currentTag, intervening.status, refusedByTag.status, intact, acceptedWithTag.status],
         [true, true, 200, 409, '200 application/json; charset=utf-8 {"marker":"intervened"}', 200],
       ))
-      try Effect.try(() => assert.deepStrictEqual({ before, wrongKey, noSecret, firstRun, bigSize, live, atDeployment, unchanged, weaklyUnchanged, changedTag, unlisted, head, refusedMethod, keptPart, olderRun, afterOlder, incomplete, newerRun, newer, damaged, racedRun, raced }, {
+      try Effect.try(() => assert.deepStrictEqual({ before, wrongKey, noSecret, firstRun, repaired, bigSize, live, atDeployment, unchanged, weaklyUnchanged, changedTag, unlisted, head, refusedMethod, keptPart, olderRun, afterOlder, incomplete, newerRun, newer, damaged, racedRun, raced }, {
         before: "release",
         wrongKey: "Storing /data/leaderboard.json answered HTTP 404",
         noSecret: 404,
         firstRun: "own",
+        repaired: '200 application/json; charset=utf-8 {"schemaVersion":"6","generatedAt":"2026-11-28T10:00:00.000Z","marker":"first"}',
         bigSize: `200 ${9 * 1024 * 1024} ${9 * 1024 * 1024} streamed`,
         live: '200 application/json; charset=utf-8 {"marker":"first"}',
         atDeployment: "release",
