@@ -8,7 +8,7 @@ import { outboundVia } from "@repo/platform/http"
 import type { Fetcher } from "@repo/platform/bindings"
 import { type ValueCensus, ValueInputs } from "@repo/ports/points"
 import { decodeBase, encodeBase } from "../src/collect/base/base.vibe"
-import { type DirtyList, dirtyList, isSearchRangeMarker, rereadsOf, searchRangeMarker } from "../src/collect/delta/dirty.vibe"
+import { type DirtyList, dirtyList, forgetMarkersSince, isSearchRangeMarker, markerBaseline, rereadsOf, searchRangeMarker } from "../src/collect/delta/dirty.vibe"
 import { MergedRecordInvalid, eachItem, maxMalformedItems } from "../src/collect/merged/wire.vibe"
 import { openEvidenceCurrent } from "../src/census/collect.vibe"
 import { withoutItems } from "../src/collect/merged/collection.vibe"
@@ -645,5 +645,17 @@ describe(`A snapshot names what a tolerant read left out (${leftOut})`, () => {
     assert.deepStrictEqual(countingTimes(Date.parse("2026-12-05T10:00:00.000Z"), from, to, Date.parse("2026-12-01T00:00:00.000Z")).map(iso), ["2026-12-05T10:00:00.000Z"])
     assert.deepStrictEqual(countingTimes(Date.parse("2026-12-05T10:00:00.000Z"), from, to, Date.parse("2026-11-30T12:00:00.000Z")).map(iso), ["2026-11-30T23:59:59.999Z", "2026-12-05T10:00:00.000Z"])
     assert.deepStrictEqual(countingTimes(Date.parse("2026-11-20T00:00:00.000Z"), from, to).map(iso), ["2026-11-20T00:00:00.000Z"])
+  })
+
+  it("a discarded attempt's search-range marker is forgotten, while a marker from before the attempt and dirty items stay", () => {
+    const dirty = dirtyList()
+    const before = searchRangeMarker({ repositoryNodeId: "R_1", qualifier: "merged", kindQualifier: "is:pr is:merged", fromMs: start - 35 * day, toMs: start })
+    const discarded = searchRangeMarker({ repositoryNodeId: "R_1", qualifier: "closed", kindQualifier: "is:issue is:closed", fromMs: start - 35 * day, toMs: cutoff })
+    dirty.add(before, "search changed while listing")
+    const baseline = markerBaseline(dirty)
+    dirty.add(discarded, "search changed while listing")
+    dirty.add("PR_1", "review census changed before snapshot assembly")
+    forgetMarkersSince(dirty, baseline)
+    assert.deepStrictEqual(dirty.ids(), [before, "PR_1"].sort())
   })
 })

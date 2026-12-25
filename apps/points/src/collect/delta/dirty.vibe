@@ -5,6 +5,7 @@ import type { CollectionMode } from "../base/base.vibe"
 export interface DirtyList {
   add(nodeId: string, reason: string): void
   ids(): ReadonlyArray<string>
+  forget?(ids: Iterable<string>): void
   readonly left?: LeftOut
 }
 
@@ -46,6 +47,9 @@ export function dirtyList(): DirtyList {
       if (nodeId !== "" && !reasons.has(nodeId)) reasons.set(nodeId, reason)
     },
     ids: () => [...reasons.keys()].sort(),
+    forget: (ids) => {
+      for (const id of ids) reasons.delete(id)
+    },
     left: leftOutItems(),
   }
 }
@@ -65,9 +69,9 @@ export function rereadsOf(dirty: DirtyList | undefined): Rereads | undefined {
 }
 
 export function deferredRereads(rereads: Rereads) {
-  const reasons: Array<readonly [string, string]> = []
+  let reasons: Array<readonly [string, string]> = []
   const held: Rereads = {
-    dirty: { add: (nodeId, reason) => { reasons.push([nodeId, reason]) }, ids: () => reasons.map(([nodeId]) => nodeId), ...(rereads.dirty.left === undefined ? {} : { left: rereads.dirty.left }) },
+    dirty: { add: (nodeId, reason) => { reasons.push([nodeId, reason]) }, ids: () => reasons.map(([nodeId]) => nodeId), forget: (ids) => { const forgotten = new Set(ids); reasons = reasons.filter(([nodeId]) => !forgotten.has(nodeId)) }, ...(rereads.dirty.left === undefined ? {} : { left: rereads.dirty.left }) },
     failed: new Set(),
     malformed: new Set(),
   }
@@ -123,4 +127,13 @@ export function searchRangeOf(id: string): SearchRange | undefined {
 
 export function isSearchRangeMarker(id: string): boolean {
   return id.startsWith(`${markerPrefix}|`)
+}
+
+export function markerBaseline(dirty: DirtyList | undefined): ReadonlySet<string> {
+  return new Set(dirty?.ids().filter((id) => isSearchRangeMarker(id)) ?? [])
+}
+
+export function forgetMarkersSince(dirty: DirtyList | undefined, baseline: ReadonlySet<string>) {
+  if (dirty === undefined) return
+  dirty.forget?.(dirty.ids().filter((id) => isSearchRangeMarker(id) && !baseline.has(id)))
 }

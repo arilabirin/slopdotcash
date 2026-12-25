@@ -38,7 +38,7 @@ import { type CollectionMode, type DecodedBase, deltaBaseProblem } from "../base
 import type { EvidenceRead, SavedRead } from "../base/savepoint.vibe"
 import { type ChangedSet, type ChangedSources, changedSince } from "../delta/changed.vibe"
 import { type DeltaAudit, auditSampleOf, auditVerdicts, implementationVerdicts, readingOnly } from "../delta/audit.vibe"
-import { type DirtyList, type Rereads, churnList, dirtyList, rereadsOf } from "../delta/dirty.vibe"
+import { type DirtyList, type Rereads, churnList, dirtyList, forgetMarkersSince, markerBaseline, rereadsOf } from "../delta/dirty.vibe"
 import { leftOutOf } from "./leftOut.vibe"
 import { deltaWindowOf, deltaWork } from "../delta/merge.vibe"
 import { decisionSummary, sameRecordSummary } from "../delta/decisions.vibe"
@@ -477,10 +477,11 @@ effect function generationSetup(request: CollectRequest, bounds: WindowBounds) {
   return { origin, historyProjects, targets, views, verificationFromMs: bounds.toMs - verificationWindowDays * dayMs } satisfies GenerationSetup
 }
 
-effect function generation(request: CollectRequest, bounds: WindowBounds, registry: RepositoryRegistry, recollection: Recollection) {
+effect function generation(request: CollectRequest, bounds: WindowBounds, registry: RepositoryRegistry, recollection: Recollection, markers: ReadonlySet<string>) {
   const setup = try generationSetup(request, bounds)
   const rereads = rereadsOf(request.dirty)
   request.dirty?.left?.clear()
+  forgetMarkersSince(request.dirty, markers)
   const ids = identities()
   if (request.onPhase !== undefined) try request.onPhase("listing merged pull requests, issues and reviews")
   const listed = try collectMergedWork({
@@ -534,11 +535,12 @@ interface Generated {
   readonly audit?: DeltaAudit
 }
 
-effect function deltaGeneration(request: CollectRequest, bounds: WindowBounds, registry: RepositoryRegistry, recollection: Recollection, base: DecodedBase, changed: ChangedSet) {
+effect function deltaGeneration(request: CollectRequest, bounds: WindowBounds, registry: RepositoryRegistry, recollection: Recollection, base: DecodedBase, changed: ChangedSet, markers: ReadonlySet<string>) {
   const setup = try generationSetup(request, bounds)
   if (request.onPhase !== undefined) try request.onPhase("reading changed pull requests, issues and reviews")
   const rereads = request.dirty === undefined ? undefined : rereadsOf(request.dirty)
   request.dirty?.left?.clear()
+  forgetMarkersSince(request.dirty, markers)
   const delta = try deltaWork({
     base: base.collection,
     changed,
@@ -779,9 +781,10 @@ export effect function collectRun(given: CollectRequest) {
   const output = request.output ?? defaultSnapshotPath
   const refresh = effect {
     if (resume !== undefined) return try recollectedOnce((recollection) => resumedGeneration(request, bounds, registry, recollection, resume))
-    if (base === undefined) return try recollectedOnce((recollection) => generation(request, bounds, registry, recollection))
+    if (base === undefined) { const markers = markerBaseline(request.dirty); return try recollectedOnce((recollection) => generation(request, bounds, registry, recollection, markers)) }
     const changed = try changedSince(base, bounds, registry, request.dirty ?? dirtyList())
-    return try recollectedOnce((recollection) => deltaGeneration(request, bounds, registry, recollection, base, changed))
+    const markers = markerBaseline(request.dirty)
+    return try recollectedOnce((recollection) => deltaGeneration(request, bounds, registry, recollection, base, changed, markers))
   }
   const published = try publishRefresh(window, refresh, (done) => Effect.map(written(output, done.raw, registry), (snapshot) => ({ snapshot, done })))
   const { snapshot, done } = published
