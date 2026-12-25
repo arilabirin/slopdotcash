@@ -3,7 +3,7 @@ import { type CardLedger, cardLedgers } from "../../../gen/fees__cardDeposits.ts
 import { cardDepositsOpen } from "../../../gen/frontend__feePages.ts"
 import { fetchBounded } from "../../platform/bounded.vibe"
 import { sessionSlots } from "../../wallets/core/slots.ts"
-import { cardFeeTerms } from "../../wallets/fee/cardTerms.ts"
+import { cardFeeTerms, cardLedgerWellFormed } from "../../wallets/fee/cardTerms.ts"
 import { type FeePay, FeeSetup, openPayPage } from "./payFlow.vibe"
 import { feeRoute } from "./record.ts"
 
@@ -31,7 +31,7 @@ const hidden: OpenedDeposit = { kind: "hidden" }
 const namePattern = /^[A-Za-z0-9_.-]{1,100}\/[A-Za-z0-9_.-]{1,100}$/u
 
 export function cardDepositSetup(ledgers: ReadonlyArray<CardLedger> = cardLedgers): FeeSetupLayer {
-  return Layer.succeed(FeeSetup, { submissionFee: false, reportDeposit: false, cardDeposit: cardDepositsOpen([...ledgers]), terms: cardFeeTerms(ledgers) })
+  return Layer.succeed(FeeSetup, { submissionFee: false, reportDeposit: false, cardDeposit: cardDepositsOpen(ledgers.filter(cardLedgerWellFormed)), terms: cardFeeTerms(ledgers) })
 }
 
 export const publishedCardSetup: FeeSetupLayer = cardDepositSetup()

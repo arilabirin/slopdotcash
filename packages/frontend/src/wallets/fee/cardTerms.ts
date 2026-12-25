@@ -8,8 +8,16 @@ const zeroAddress = `0x${"0".repeat(40)}`;
 const minorPerCent = 10_000;
 
 export const cardDepositAmount = String(cardDepositMinor);
-export const depositsOpen: boolean = cardDepositsOpen(cardLedgers);
-export const depositsEverOpen: boolean = cardLedgers.some(cardLedgerPublished);
+
+const address = /^0x[0-9a-fA-F]{40}$/u;
+
+/** @throws {never} */
+export function cardLedgerWellFormed(ledger: CardLedger): boolean {
+  return address.test(ledger.contract) && address.test(ledger.feeWallet);
+}
+
+export const depositsOpen: boolean = cardDepositsOpen(cardLedgers.filter(cardLedgerWellFormed));
+export const depositsEverOpen: boolean = cardLedgers.some((ledger) => cardLedgerPublished(ledger) && cardLedgerWellFormed(ledger));
 
 /** @throws {never} */
 function inDollars(minor: number): string {
@@ -23,7 +31,7 @@ export const slopPart = inDollars(cardSlopPart(cardDepositMinor, false));
 
 /** @throws {never} */
 export function cardFeeTerms(ledgers: ReadonlyArray<CardLedger> = cardLedgers): FeeTerms {
-  const published = ledgers.filter(cardLedgerPublished);
+  const published = ledgers.filter((ledger) => cardLedgerPublished(ledger) && cardLedgerWellFormed(ledger));
   const networks = feeNetworks
     .filter((network) => published.some((ledger) => ledger.chain === network.network))
     .map((network) => ({ ...network, tokens: network.tokens.filter((token) => token.kind === "StableToken") }));

@@ -133,6 +133,12 @@ layer(cardWorld, { excludeTestServices: true, timeout: "180 seconds" })((it) => 
     const lost = holder
     try write(`UPDATE card_holders SET state = 'removed' WHERE github_id = ${lost.id}`)
     try same([try ticks(), try rowsIn(lost.repo), (try firstComment(lost.repo, lost.number)).includes(link("deposit", lost.repo, lost.number))], [["card:asked-again"], 1, true])
+    world.ledgers = world.ledgers.map((ledger) => ({ ...ledger, contract: "0x123" }))
+    const malformed = try newRepo("malformed")
+    try newUser("mia")
+    const malformedNumber = try newPull(malformed, "mia", "Malformed ledger")
+    try check(malformed, malformedNumber)
+    try same([try rowsIn(malformed), (try onGithub(malformed, malformedNumber)).comments.some((text) => text.includes("deposit"))], [0, false])
   }))
 
   it.effect(`an ask given up before its comment takes an unpaid row with it, and keeps a paid one (spec/slopbot/cardDeposits.md, "A live ask fixes where a kept deposit goes, and says so")`, () => inWorld(effect {

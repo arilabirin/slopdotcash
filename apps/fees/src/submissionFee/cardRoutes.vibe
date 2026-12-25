@@ -2,17 +2,17 @@
 import { networkTerms } from "@repo/backend/client"
 import { answerSubtree } from "@repo/platform/http"
 import { type CardDepositRead, CardDeposits } from "@repo/ports/slopbot"
-import { cardLedgerOffered, cardWayOffered } from "../../gen/fees__cardDeposits.effect.vibe"
+import { cardWayOffered } from "../../gen/fees__cardDeposits.effect.vibe"
 import type { CardDepositAnswer, CardDepositWay } from "../client/cardDeposit.vibe"
 import { pullIdPattern, submissionFeePath } from "../client/submissionFee.vibe"
-import { type CardLedger, cardDepositAmount, cardLedgers } from "./cardTerms.ts"
+import { type CardLedger, cardDepositAmount, cardLedgerServed, cardLedgers } from "./cardTerms.ts"
 import { answerReads, depositOf, found, paidOf, servedCache } from "./routes.vibe"
 
 function wayOf(card: CardLedger, read: CardDepositRead): ReadonlyArray<CardDepositWay> {
   const { deposit, askStands, askRecent, asking } = read
   const terms = networkTerms(card.chain)
   const token = terms.tokens.find((each) => each.kind === "StableToken")
-  const offered = cardWayOffered({ published: cardLedgerOffered(card), paid: deposit.paidAt !== null, decided: deposit.outcome !== null, askStands, askRecent, asking })
+  const offered = cardWayOffered({ published: cardLedgerServed(card) && !card.closed, paid: deposit.paidAt !== null, decided: deposit.outcome !== null, askStands, askRecent, asking })
   if (token === undefined || !offered) return []
   return [{ ledger: card.ledger, network: card.chain, chainId: terms.chainId, contract: card.contract, token: token.address, symbol: token.symbol, decimals: token.decimals, amount: cardDepositAmount, keptTo: deposit.keptTo }]
 }

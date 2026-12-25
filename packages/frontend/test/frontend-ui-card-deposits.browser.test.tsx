@@ -128,6 +128,8 @@ describe("Pay the card gate's deposit", () => {
     expect(await look(record([]))).toEqual({ page: "Due", ways: 0, due: [], refused: false });
     expect(await look(undefined)).toEqual({ page: "NothingAsked", ways: 0, due: [], refused: false });
     expect(await look(record(both()), cardLedgers.map((ledger) => ({ ...ledger, contract: "", startBlock: 0 })))).toMatchObject({ page: "Failed", ways: 0 });
+    expect(await look(record(both()), published.map((ledger) => ({ ...ledger, contract: "0x123" })))).toMatchObject({ page: "Failed", ways: 0 });
+    expect(await look(record(both()), published.map((ledger) => ({ ...ledger, feeWallet: "0x123" })))).toMatchObject({ page: "Failed", ways: 0 });
     const slop = publishedTerms.networks[1]?.tokens.find((token) => token.symbol === "SLOP");
     const wrong: Readonly<Record<string, unknown>> = {
       contract: record([way(base, { contract: publishedTerms.networks[0]?.contract })]),

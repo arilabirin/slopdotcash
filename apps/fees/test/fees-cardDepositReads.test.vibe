@@ -128,13 +128,15 @@ layer(Layer.empty, { excludeTestServices: true, timeout: "180 seconds" })((it) =
       states: [try ways(1), try ways(2), try ways(3), try ways(4), try ways(5), try ways(7)],
       age: [try ways(1, { at: limit - 1000 }), try ways(1, { at: limit })],
       modes: [try ways(1, { mode: "paused" }), try ways(1, { mode: "off" }), try ways(5, { mode: "record" }), try ways(1, { mode: "test", pilots: "900" }), try ways(1, { pilots: "901" })],
-      ledgers: [try ways(1, { cards: published.slice(1) }), try ways(1, { cards: cardLedgers.map((card) => ({ ...card, contract: "", startBlock: 0 })) }), try ways(1, { cards: published.map((card) => ({ ...card, startBlock: 0 })) }), try ways(1, { cards: published.map((card) => ({ ...card, closed: card.chain === "base-mainnet" })) })],
+      ledgers: [try ways(1, { cards: published.slice(1) }), try ways(1, { cards: cardLedgers.map((card) => ({ ...card, contract: "", startBlock: 0 })) }), try ways(1, { cards: published.map((card) => ({ ...card, startBlock: 0 })) }), try ways(1, { cards: published.map((card) => ({ ...card, closed: card.chain === "base-mainnet" })) }),
+        try ways(1, { cards: published.map((card) => card.chain === "base-mainnet" ? { ...card, contract: "0x123" } : card) }),
+        try ways(1, { cards: published.map((card) => card.chain === "base-mainnet" ? { ...card, feeWallet: "0x123" } : card) })],
     }, {
       gone: [[], [], []],
       states: [both, both, both, [], [], []],
       age: [both, []],
       modes: [[], [], [], [], []],
-      ledgers: [["robinhood-split"], [], [], ["robinhood-split"]],
+      ledgers: [["robinhood-split"], [], [], ["robinhood-split"], ["robinhood-split"], ["robinhood-split"]],
     })
   }))
 })
