@@ -95,7 +95,25 @@ export function ambiguousPlans(plans: number, owners: readonly number[], commits
     //@ invariant result.length === plan
     //@ invariant forall(p, 0 <= p && p < plan ==> result[p] === planClashes(owners, commits, paths, p, owners.length))
     //@ decreases plans - plan
-    result.push(planClashes(owners, commits, paths, plan, owners.length));
+    let found = false;
+    let scope = 0;
+    while (scope < owners.length) {
+      //@ invariant 0 <= scope && scope <= owners.length
+      //@ invariant found <==> exists(a, 0 <= a && a < scope && owners[a] === plan && clashesBefore(commits, paths, a, commits.length))
+      //@ decreases owners.length - scope
+      if (owners[scope] === plan) {
+        let other = 0;
+        while (other < commits.length) {
+          //@ invariant 0 <= other && other <= commits.length
+          //@ invariant found <==> exists(a, 0 <= a && a < scope && owners[a] === plan && clashesBefore(commits, paths, a, commits.length)) || exists(b, 0 <= b && b < other && clash(commits, paths, scope, b))
+          //@ decreases commits.length - other
+          if (clash(commits, paths, scope, other)) found = true;
+          other = other + 1;
+        }
+      }
+      scope = scope + 1;
+    }
+    result.push(found);
     plan = plan + 1;
   }
   return result;
