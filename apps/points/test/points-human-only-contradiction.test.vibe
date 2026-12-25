@@ -1,0 +1,42 @@
+import { assert, it } from "@effect/vitest"
+import { assessModelAttribution } from "../src/score/attribution/markers.vibe"
+
+const context = {
+  registry: { byId: new Map(), targets: [], projectIds: [], receipts: [] },
+  policies: new Map(),
+  finalizedTraces: new Map(),
+}
+
+function source(id: string, body: string) {
+  return {
+    id,
+    artifactId: "PR_1",
+    kind: "body" as const,
+    body,
+    url: "https://github.com/ada/widgets/pull/1",
+    createdAt: "2026-12-01T00:00:00.000Z",
+    updatedAt: "2026-12-01T00:00:00.000Z",
+    author: { id: "U_1", login: "ada", avatarUrl: "https://avatars.githubusercontent.com/ada", url: "https://github.com/ada", kind: "User" },
+  }
+}
+
+it.effect('A human-only source that also declares a model is invalid and publishes no identifier (spec/points/modelAttribution.md, "Only same-actor text causally attached to a scored contribution is assessed")', () => effect {
+  const contradictory = try assessModelAttribution([
+    source("contradictory", "Human-only contribution\nAI provider/model: openai / gpt-5"),
+  ], context)
+  assert.deepStrictEqual(contradictory.declarations, [])
+  assert.strictEqual(contradictory.coverage.status, "invalid")
+  assert.strictEqual(contradictory.coverage.humanOnlySourceCount, 0)
+  assert.strictEqual(contradictory.coverage.validSourceCount, 0)
+  assert.strictEqual(contradictory.invalidMarkers[0]?.reason, "human-only declaration contradicts model attribution")
+
+  const humanOnly = try assessModelAttribution([source("human", "Human-only contribution")], context)
+  assert.strictEqual(humanOnly.coverage.status, "complete")
+  assert.strictEqual(humanOnly.coverage.humanOnlySourceCount, 1)
+
+  const modelOnly = try assessModelAttribution([
+    source("model", "AI provider/model: openai / gpt-5"),
+  ], context)
+  assert.strictEqual(modelOnly.coverage.status, "complete")
+  assert.strictEqual(modelOnly.declarations[0]?.identifier, "openai/gpt-5")
+})

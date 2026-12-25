@@ -336,6 +336,14 @@ export effect function assessModelAttribution(sources: ReadonlyArray<PullTextSou
     }
     const reviewRecord = reviewBlock.value
     const markerMatches = markerRecords(source.body)
+    if (humanOnlySourceIds.has(source.id) && (markerMatches.length > 0 || reviewRecord !== null || declarationLines(source.body).some((line) =>
+      canonicalProviderModelLine.test(line) || /^AI assistance\s*:\s*yes\b/i.test(line)
+      || (visibleModelsLine.test(line) && line.match(exactModelIdentifierPattern) !== null)))) {
+      humanOnlySourceIds.delete(source.id)
+      validSourceIds.delete(source.id)
+      invalidate("human-only declaration contradicts model attribution")
+      continue
+    }
     if (reviewRecord !== null && markerMatches.length !== 1) {
       invalidate("slop-review requires exactly one terminal signed run receipt")
       continue

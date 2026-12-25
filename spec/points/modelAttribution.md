@@ -25,7 +25,11 @@ human-only declaration or a claim line. Text by anyone else, and unattached
 text by the same actor, never changes the assessment. An exact
 provider/model declaration, a human-only declaration, or an accepted marker
 that matches the visible footer makes a source valid; a malformed record, an
-unknown marker or a marker that contradicts its footer makes it invalid.
+unknown marker or a marker that contradicts its footer makes it invalid. A
+source that declares itself human-only and also carries a model declaration,
+an attribution marker or a `slop-review` record contradicts itself: it is
+invalid, counts as neither human-only nor valid, and publishes no model
+identifier or run receipt.
 
 ```quint
 type Declaration = NoDeclaration | ExactDeclaration | HumanOnly | MarkerDeclaration({ marker: str, matchesFooter: bool }) | Malformed
